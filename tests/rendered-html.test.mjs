@@ -2036,6 +2036,8 @@ test("haber bitince aynı kategorideki önceki beş haber kesintisiz okunur ve a
   assert.equal((page.match(/data-article-path="\/haber\//g) ?? []).length, 6, "Ana haber ve beş ek haber kendi adresini taşımalı");
   assert.match(page, new RegExp(`data-article-path="/haber/${currentArticle.slug}"`));
   assert.match(page, /id="kesintisiz-okuma"/, "Kesintisiz akış doğrudan paylaşılabilir bir sayfa bölümüne sahip olmalı");
+  const intro = new JSDOM(page).window.document.querySelector("#kesintisiz-okuma .continuous-intro");
+  assert.equal(intro?.textContent.trim(), "KESİNTİSİZ OKUMA");
   assert.doesNotMatch(page, /Bu haberden önce yayınlanan[^<]*haberi sayfadan ayrılmadan okumaya devam edin\./, "Kesintisiz okuma açıklaması ziyaretçiye gösterilmemeli");
   assert.equal((page.match(/data-ad-placement="section_inline"/g) ?? []).length, 6, "Ana haber ve takip eden her haber bittikten sonra ince reklam görünmeli");
   const positions = [1, 2, 3, 4, 5].map((index) => page.indexOf(`Kesintisiz önceki haber ${index}`));

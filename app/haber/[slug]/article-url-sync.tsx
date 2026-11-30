@@ -13,17 +13,22 @@ export function ArticleUrlSync() {
         title: element.dataset.articleTitle ?? "",
         top: element.getBoundingClientRect().top,
       }));
-      syncArticleLocation({ articles, line: window.innerHeight * 0.35, location: window.location, history: window.history, document });
+      syncArticleLocation(articles, window);
     };
     const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(update);
     };
 
     schedule();
+    const viewport = window.visualViewport;
+    viewport?.addEventListener("resize", schedule);
+    viewport?.addEventListener("scroll", schedule);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     window.addEventListener("pageshow", schedule);
     return () => {
+      viewport?.removeEventListener("resize", schedule);
+      viewport?.removeEventListener("scroll", schedule);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("pageshow", schedule);

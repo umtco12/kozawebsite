@@ -1694,3 +1694,17 @@ Her yeni işte aşağıdaki biçimi kullan:
 - **Değişen ana dosyalar** — `app/page.tsx`, `app/news-notifications.tsx`, `tests/rendered-html.test.mjs`, `tests/news-notifications.test.mjs` ve `AGENTS.md`.
 - **Doğrulama** — Yeni beklentiler önce eski ana sayfadaki eksik daveti ve iPhone yönergesindeki fazladan adımı yakaladı. `npm test` ile 212 test geçti, 0 başarısız ve 0 atlanan. Ayrı `npm run build` ve `tsc --noEmit` başarılı. `npm run lint` sıfır hata ve mevcut 38 görsel uyarısı verdi. Yerel üretim derlemesi iPhone, Android, iPad ve masaüstü tarayıcı profillerinde kontrol edildi. İlk girişte davet görünürken tarayıcı izni çağrısı ve Bildirt isteği sıfırdı. Klavyeyle erteleme, haber sayfasına geçiş, ana sayfaya dönüş ve alt düğmeyle devam etme doğrulandı.
 - **Yayın durumu** — Yerel çalışma ağacında ikinci iş ile birlikte yayınlanmayı bekliyor.
+
+### 2026-11-30 — Kesintisiz okumada haber görünürken adres geçişi
+
+- **İstek** — Sıradaki haber ekrana girer girmez adresi değiştirmek, kategori sloganını kaldırmak ve Kesintisiz Okuma etiketinin üst boşluğunu azaltmak. Önizleme yerelde açılacak.
+- **Yapılanlar** — Adres ve sekme başlığı, haber kartının üst kenarı görünür ekranın alt sınırını geçince güncelleniyor. Kart ekranın altından çıkınca önceki adres geri geliyor. Mobilde görünür ekranın boyutu ve konumu kullanılıyor. Kesintisiz Okuma etiketi ile önceki reklam arasında 12 px, etiket ile haber kartı arasında 10 px boşluk var.
+- **Değişen ana dosyalar** — `app/haber/[slug]/article-url-sync.tsx`, `app/haber/[slug]/article-url-model.mjs`, `app/haber/[slug]/page.tsx`, `app/globals.css`, `tests/article-url-sync.test.mjs`, `tests/rendered-html.test.mjs`, `AGENTS.md`.
+- **Doğrulama** — Yeni sınır ve etiket testleri uygulamadan önce başarısız oldu. `npm test` ile 213 test geçti, 0 başarısız ve 0 atlanan. Bağımsız `npm run build` ve `tsc --noEmit` başarılı. `npm run lint` sıfır hata ve mevcut 38 görsel uyarısı verdi. Chrome’da yerel arşivden altı haberli bir sayfada 1440, 768 ve 390 px ekranlarda kart henüz görünmezken ilk adresin korunduğu, bir piksel kaydırınca ikinci adrese geçildiği, üçüncü habere geçiş ve ters yönde dönüş doğrulandı. Her ölçümde tek belge isteği, sabit geçmiş uzunluğu ve sıfır yatay taşma ölçüldü.
+- **Yayın durumu** — Ana sayfa bildirim davetiyle aynı yerel çalışma ağacında tutuluyor. Yayın için kullanıcı kararı bekleniyor.
+
+### 2026-11-30 — Bildirim daveti ve kesintisiz okumanın ortak yayını
+
+- **İstek** — Ana sayfanın ilk giriş daveti ile kesintisiz okuma düzenlemesini Radore üretimine birlikte dağıtmak.
+- **Yayın paketi** — İki özellik kendi testleriyle sürümlendi. Yerel önizlemenin SQLite reklam kayıtları yalnızca önizleme dizininde tutuluyor.
+- **Doğrulama** — Yayın öncesi `npm test` 213 geçti, 0 başarısız ve 0 atlanan. Bağımsız `npm run build`, `tsc --noEmit` ve `git diff --check` başarılı. `npm run lint` sıfır hata ve 38 mevcut görsel uyarısı verdi. `npm audit --omit=dev` sıfır bulgu verdi.
