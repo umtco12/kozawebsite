@@ -1686,3 +1686,11 @@ Her yeni işte aşağıdaki biçimi kullan:
 - **Değişen ana dosyalar** — `app/news-notifications.tsx`, `tests/news-notifications.test.mjs`, `AGENTS.md`.
 - **Doğrulama** — Düzeltme öncesi Radore’daki haber iPhone 18 Pro simülatörünün Safari tarayıcısında davetsiz açıldı. Yeni regresyonlar önce eksik daveti ve alt bağlantıdaki genel hata mesajını yakaladı. `npm test` ile 209 test geçti, 0 başarısız ve 0 atlanan. Ayrı `npm run build` ve `tsc --noEmit` başarılı. `npm run lint` sıfır hata ve mevcut 38 görsel uyarısı verdi. Yerel üretim derlemesi iPhone, iPad ve masaüstü tarayıcı profillerinde ana sayfa, haber, erteleme ve alt bağlantı üzerinden kontrol edildi. Kurulum adımları açılırken bildirim izni isteği ve Bildirt çağrısı sayısı sıfırdı.
 - **Kapsam** — iPhone’daki sistem izin ekranı ve cihaza haber teslimi fiziksel telefonda ölçülmedi.
+
+### 2026-11-30 — Ana sayfaya ilk girişte haber bildirim daveti
+
+- **İstek** — Ana sayfaya giren ziyaretçiye haberlerdeki bildirim sorusunu göstermek ve sayfanın altındaki düğmeyi korumak. Yayın bir sonraki işle birlikte yapılacak.
+- **Yapılanlar** — Ana sayfa mevcut davet bileşenini kullanıyor. Ana sayfada “Şimdi değil” seçilince üç günlük erteleme haber sayfasında da geçerli oluyor. Bu sırada alt düğmeden bildirim izni istenebiliyor. iPhone’daki Ana Ekran yönergesi, okurun ayrıca bir haber açmasını gerektirmeyecek biçimde güncellendi.
+- **Değişen ana dosyalar** — `app/page.tsx`, `app/news-notifications.tsx`, `tests/rendered-html.test.mjs`, `tests/news-notifications.test.mjs` ve `AGENTS.md`.
+- **Doğrulama** — Yeni beklentiler önce eski ana sayfadaki eksik daveti ve iPhone yönergesindeki fazladan adımı yakaladı. `npm test` ile 212 test geçti, 0 başarısız ve 0 atlanan. Ayrı `npm run build` ve `tsc --noEmit` başarılı. `npm run lint` sıfır hata ve mevcut 38 görsel uyarısı verdi. Yerel üretim derlemesi iPhone, Android, iPad ve masaüstü tarayıcı profillerinde kontrol edildi. İlk girişte davet görünürken tarayıcı izni çağrısı ve Bildirt isteği sıfırdı. Klavyeyle erteleme, haber sayfasına geçiş, ana sayfaya dönüş ve alt düğmeyle devam etme doğrulandı.
+- **Yayın durumu** — Yerel çalışma ağacında ikinci iş ile birlikte yayınlanmayı bekliyor.

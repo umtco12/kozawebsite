@@ -76,6 +76,7 @@ export default async function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "WebSite", name: "Koza TV", alternateName: "Koza TV Haber", url: "https://www.kozatv.com.tr/", inLanguage: "tr-TR", publisher: { "@id": organizationId }, potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: "https://www.kozatv.com.tr/arama?q={search_term_string}" }, "query-input": "required name=search_term_string" } }).replace(/</g, "\\u003c") }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "NewsMediaOrganization", "@id": organizationId, name: "Koza TV", alternateName: "Koza TV Haber", url: "https://www.kozatv.com.tr/", logo: { "@type": "ImageObject", url: "https://www.kozatv.com.tr/koza-favicon-512.png", width: 512, height: 512 }, publishingPrinciples: "https://www.kozatv.com.tr/kurumsal/yayin-ilkeleri", sameAs }).replace(/</g, "\\u003c") }} />
       <SiteHeader categories={categories} active="home" />
+      <div id="haber-bildirim-daveti" tabIndex={-1} />
 
       <BreakingTicker initialItems={toBreakingItems(breakingPool)} />
 

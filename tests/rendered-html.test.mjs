@@ -228,7 +228,9 @@ test("Bildirt kurulumu canlı alanında pasif şablonda durur, worker ve tek man
   assert.equal(doc.querySelectorAll('link[rel="manifest"]').length, 1);
   assert.equal(doc.querySelector('link[rel="manifest"]').getAttribute("href"), "/manifest.json?data=Bildirt");
   assert.equal(doc.querySelectorAll("#haber-bildirim-daveti").length, 1);
-  assert.doesNotMatch(await html("/"), /id="haber-bildirim-daveti"/);
+  const home = new JSDOM(await html("/")).window.document;
+  assert.equal(home.querySelectorAll("#haber-bildirim-daveti").length, 1, "Ana sayfada tek bildirim daveti olmalı");
+  assert.doesNotMatch(await html("/kategori/gundem"), /id="haber-bildirim-daveti"/);
   const manifest = await anonymousRequest("/manifest.json?data=Bildirt");
   assert.equal(manifest.status, 200);
   assert.equal((await manifest.json()).gcm_sender_id, "103953800507");

@@ -73,7 +73,7 @@ export function NewsNotifications() {
     try {
       let state = permission();
       if (state === "install") {
-        setMessage("Safari’de Paylaş menüsünden “Ana Ekrana Ekle”yi seçin. Ana Ekran’daki Koza TV simgesine dokunun. Bir haberi açıp “Bildirimleri aç”a dokunun. iOS veya iPadOS 16.4 ve üzeri gerekir.");
+        setMessage("Safari’de Paylaş menüsünden “Ana Ekrana Ekle”yi seçin. Ana Ekran’daki Koza TV simgesini açıp “Bildirimleri aç”a dokunun. iOS veya iPadOS 16.4 ve üzeri gerekir.");
         return;
       }
       if (state === "unsupported" || state === "off") {

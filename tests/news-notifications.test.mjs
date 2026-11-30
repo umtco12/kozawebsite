@@ -18,8 +18,8 @@ async function compile(name) {
 }
 const [component, sdk] = await Promise.all([compile("news-notifications.tsx"), compile("bildirt-subscription.ts")]);
 
-async function mount(t, { url = origin, permission = "default", answer = "granted", article = true, supported = true, userAgent, touchPoints = 0, standalone, displayStandalone = false, until, enroll } = {}) {
-  const {window} = new JSDOM((article ? '<div id="haber-bildirim-daveti" tabindex="-1"></div>' : "") + "<main></main>", {url});
+async function mount(t, { url = origin, permission = "default", answer = "granted", invitePage = true, registered = false, supported = true, userAgent, touchPoints = 0, standalone, displayStandalone = false, until, enroll } = {}) {
+  const {window} = new JSDOM((invitePage ? '<div id="haber-bildirim-daveti" tabindex="-1"></div>' : "") + "<main></main>", {url});
   window.isSecureContext = true;
   if (userAgent) Object.defineProperty(window.navigator, "userAgent", {value: userAgent});
   Object.defineProperty(window.navigator, "maxTouchPoints", {value: touchPoints});
@@ -33,6 +33,7 @@ async function mount(t, { url = origin, permission = "default", answer = "grante
       calls.prompts++; this.permission = await (typeof answer === "function" ? answer() : answer); return this.permission;
     } };
   }
+  if (registered) window.localStorage.setItem("Bildirt_token_id", "confirmed");
   if (until) window.localStorage.setItem(key, String(until));
   const api = {};
   runInNewContext(component, { exports: api, window, navigator: window.navigator, localStorage: window.localStorage,
@@ -54,8 +55,8 @@ async function mount(t, { url = origin, permission = "default", answer = "grante
     }) };
 }
 
-test("İlk ziyarette yalnız haber sayfası davet gösterir; ağ kaydı ve tarayıcı izni tıklamayı bekler", async t=>{
-  for(const [name,settings,shown] of [["haber",{},true],["ana sayfa",{article:false},false],["başka alan adı",{url:"http://localhost"},false],
+test("İlk ziyarette ana sayfa ve haberde davet görünür, tarayıcı izni tıklamayı bekler", async t=>{
+  for(const [name,settings,shown] of [["ana sayfa",{},true],["haber",{url:origin+"/haber/deneme"},true],["kategori",{invitePage:false},false],["mevcut abone",{permission:"granted",registered:true},false],["başka alan adı",{url:"http://localhost"},false],
     ["izin kapalı",{permission:"denied"},false],["desteksiz",{supported:false},false],["ertelenmiş",{until:Date.now()+60000},false],["süresi dolmuş",{until:Date.now()-1},true]]) {
     await t.test(name,async t=>{
       const ui=await mount(t,settings);
@@ -70,15 +71,16 @@ test("iPhone tarayıcısında davet ve alt bağlantı Ana Ekran adımlarını g�
   for (const [name, options, button] of [
     ["Safari haber sayfası", {supported: false}, "Nasıl açılır?"],
     ["Bildirim arayüzü bulunan tarayıcı sekmesi", {supported: true}, "Nasıl açılır?"],
-    ["Ana sayfa alt bağlantısı", {article: false}, "Haber bildirimlerini aç"],
+    ["Ana sayfa alt bağlantısı", {}, "Haber bildirimlerini aç"],
     ["Masaüstü kimliğiyle iPad", {userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X)", touchPoints: 5}, "Nasıl açılır?"],
   ]) await t.test(name, async t => {
     const ui = await mount(t, {userAgent: iphone, ...options});
-    assert.equal(Boolean(ui.card()), options.article !== false);
+    assert.equal(Boolean(ui.card()), true);
     await ui.click(button);
     const status = ui.window.document.querySelector('[role="status"]');
     assert.match(status.textContent, /Safari.*Paylaş.*Ana Ekrana Ekle/);
     assert.match(status.textContent, /Koza TV simgesi/);
+    assert.doesNotMatch(status.textContent, /Bir haberi aç/);
     assert.doesNotMatch(ui.text(), /Tekrar dene|bildirimleriniz açık/);
     assert.deepEqual(ui.calls, {prompts: 0, registrations: 0});
   });
@@ -112,6 +114,16 @@ test("Şimdi değil üç gün erteler ve abonelik oluşturmaz",async t=>{
   const until=Number(ui.window.localStorage.getItem(key));
   assert.ok(until>=now+259200000 && until<=Date.now()+259200000);
   assert.deepEqual(ui.calls,{prompts:0,registrations:0});
+});
+
+test("Ana sayfa davetini erteleyen okur sayfa altındaki düğmeden abone olabilir", async t => {
+  const ui = await mount(t);
+  await ui.click("Şimdi değil");
+  assert.equal(ui.card(), null);
+  assert.deepEqual(ui.calls, {prompts: 0, registrations: 0});
+  await ui.click("Haber bildirimlerini aç");
+  assert.deepEqual(ui.calls, {prompts: 1, registrations: 1});
+  assert.match(ui.window.document.querySelector("#haber-bildirimleri button").textContent, /Haber bildirimleri açık/);
 });
 
 test("İzin cevabına ve gerçek kayıt sonucuna göre kart geri bildirim verir",async t=>{
