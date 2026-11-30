@@ -18,9 +18,13 @@ async function compile(name) {
 }
 const [component, sdk] = await Promise.all([compile("news-notifications.tsx"), compile("bildirt-subscription.ts")]);
 
-async function mount(t, { url = origin, permission = "default", answer = "granted", article = true, supported = true, until, enroll } = {}) {
+async function mount(t, { url = origin, permission = "default", answer = "granted", article = true, supported = true, userAgent, touchPoints = 0, standalone, displayStandalone = false, until, enroll } = {}) {
   const {window} = new JSDOM((article ? '<div id="haber-bildirim-daveti" tabindex="-1"></div>' : "") + "<main></main>", {url});
   window.isSecureContext = true;
+  if (userAgent) Object.defineProperty(window.navigator, "userAgent", {value: userAgent});
+  Object.defineProperty(window.navigator, "maxTouchPoints", {value: touchPoints});
+  if (standalone !== undefined) window.navigator.standalone = standalone;
+  window.matchMedia = query => ({matches: query === "(display-mode: standalone)" && displayStandalone});
   const calls = { prompts: 0, registrations: 0 };
   if (supported) {
     window.PushManager = class {};
@@ -58,6 +62,48 @@ test("İlk ziyarette yalnız haber sayfası davet gösterir; ağ kaydı ve taray
       assert.equal(!!ui.card(),shown); assert.deepEqual(ui.calls,{prompts:0,registrations:0});
     });
   }
+});
+
+const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1";
+
+test("iPhone tarayıcısında davet ve alt bağlantı Ana Ekran adımlarını gösterir", async t => {
+  for (const [name, options, button] of [
+    ["Safari haber sayfası", {supported: false}, "Nasıl açılır?"],
+    ["Bildirim arayüzü bulunan tarayıcı sekmesi", {supported: true}, "Nasıl açılır?"],
+    ["Ana sayfa alt bağlantısı", {article: false}, "Haber bildirimlerini aç"],
+    ["Masaüstü kimliğiyle iPad", {userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X)", touchPoints: 5}, "Nasıl açılır?"],
+  ]) await t.test(name, async t => {
+    const ui = await mount(t, {userAgent: iphone, ...options});
+    assert.equal(Boolean(ui.card()), options.article !== false);
+    await ui.click(button);
+    const status = ui.window.document.querySelector('[role="status"]');
+    assert.match(status.textContent, /Safari.*Paylaş.*Ana Ekrana Ekle/);
+    assert.match(status.textContent, /Koza TV simgesi/);
+    assert.doesNotMatch(ui.text(), /Tekrar dene|bildirimleriniz açık/);
+    assert.deepEqual(ui.calls, {prompts: 0, registrations: 0});
+  });
+});
+
+test("Ana Ekrandan açılan iPhone web uygulaması yalnız düğmeye dokununca abonelik ister", async t => {
+  for (const mode of [{standalone: true}, {displayStandalone: true}]) {
+    await t.test(JSON.stringify(mode), async t => {
+      const ui = await mount(t, {userAgent: iphone, ...mode});
+      assert.deepEqual(ui.calls, {prompts: 0, registrations: 0});
+      await ui.click("Bildirimleri aç");
+      assert.deepEqual(ui.calls, {prompts: 1, registrations: 1});
+      assert.match(ui.card().textContent, /Haber bildirimleriniz açık/);
+    });
+  }
+});
+
+test("iPhone daveti ertelenirken alt bağlantı kurulum adımlarına erişimi korur", async t => {
+  const ui = await mount(t, {userAgent: iphone, supported: false});
+  await ui.click("Şimdi değil");
+  assert.equal(ui.card(), null);
+  assert.ok(Number(ui.window.localStorage.getItem(key)) > Date.now());
+  await ui.click("Haber bildirimlerini aç");
+  assert.match(ui.text(), /Ana Ekrana Ekle/);
+  assert.deepEqual(ui.calls, {prompts: 0, registrations: 0});
 });
 
 test("Şimdi değil üç gün erteler ve abonelik oluşturmaz",async t=>{

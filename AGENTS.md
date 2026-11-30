@@ -1678,3 +1678,11 @@ Her yeni işte aşağıdaki biçimi kullan:
 - **Yapılanlar** — Bildirt SDK yeni profilde kendisi de Firebase anahtarı istiyor. Canlı tanıda Firebase'in anahtar kaydı HTTP 200 verdiği halde eşzamanlı ikinci çağrının 20 saniye boyunca dönmediği ve sonraki çağrının mevcut anahtarı aldığı görüldü. Uygulama önce SDK’nın başlattığı tarayıcı aboneliğini bekliyor. Zaman aşımında yalnız gerçekten oluşmuş bir push aboneliği ve açık izin varsa anahtarı bir kez yeniden okuyor.
 - **Değişen ana dosyalar** — `app/bildirt-subscription.ts`, `tests/news-notifications.test.mjs`, `AGENTS.md`.
 - **Doğrulama** — Yeni regresyon düzeltmeden önce zaman aşımında başarısız oldu ve düzeltmeyle geçti. `npm test` ile 200 test geçti, 0 başarısız ve 0 atlanan. Ayrı `npm run build`, `npx tsc --noEmit` ve `npm run lint` başarılı; 38 mevcut görsel uyarısı var. 1440, 768 ve 390 px ekran kontrolleri geçti. Güncel uygulama koduyla temiz Chrome profilinde gerçek Firebase ve Bildirt kayıt uçlarından HTTP 200, okuyucu ekranında abonelik onayı ve tarayıcıda push aboneliği doğrulandı. Test aboneliği tarayıcıdan kapatıldı.
+
+### 2026-11-30 — iPhone tarayıcısında haber bildirim daveti
+
+- **İstek** — iPhone tarayıcısından giren okurun göremediği bildirim davetini düzeltmek.
+- **Yapılanlar** — Haber sayfasındaki mevcut davet iPhone ve iPad tarayıcı sekmelerinde Ana Ekran’a ekleme adımlarını açıyor. Ziyaretçi sayfalarının altındaki mevcut bağlantı da aynı adımları gösteriyor. Ana Ekran simgesinden açılan web uygulamasında cihaz izni okurun düğmeye dokunmasıyla isteniyor.
+- **Değişen ana dosyalar** — `app/news-notifications.tsx`, `tests/news-notifications.test.mjs`, `AGENTS.md`.
+- **Doğrulama** — Düzeltme öncesi Radore’daki haber iPhone 18 Pro simülatörünün Safari tarayıcısında davetsiz açıldı. Yeni regresyonlar önce eksik daveti ve alt bağlantıdaki genel hata mesajını yakaladı. `npm test` ile 209 test geçti, 0 başarısız ve 0 atlanan. Ayrı `npm run build` ve `tsc --noEmit` başarılı. `npm run lint` sıfır hata ve mevcut 38 görsel uyarısı verdi. Yerel üretim derlemesi iPhone, iPad ve masaüstü tarayıcı profillerinde ana sayfa, haber, erteleme ve alt bağlantı üzerinden kontrol edildi. Kurulum adımları açılırken bildirim izni isteği ve Bildirt çağrısı sayısı sıfırdı.
+- **Kapsam** — iPhone’daki sistem izin ekranı ve cihaza haber teslimi fiziksel telefonda ölçülmedi.

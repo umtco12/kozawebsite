@@ -9,7 +9,12 @@ const threeDays = 3 * 24 * 60 * 60 * 1000;
 
 function permission() {
   if (window.location.origin !== newsOrigin) return "off";
-  if (!window.isSecureContext || !window.Notification?.requestPermission ||
+  if (!window.isSecureContext) return "unsupported";
+  const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (appleMobile && !(navigator as Navigator & { standalone?: boolean }).standalone &&
+      !window.matchMedia("(display-mode: standalone)").matches) return "install";
+  if (!window.Notification?.requestPermission ||
       !navigator.serviceWorker || !window.PushManager) return "unsupported";
   return window.Notification.permission;
 }
@@ -52,7 +57,7 @@ export function NewsNotifications() {
   const closeButton = useRef<HTMLButtonElement>(null);
   const subscribed = current === "granted" && (confirmed || registered);
   const showInvite = host && !closed && (answered || (!message &&
-    (current === "default" || (current === "granted" && !subscribed))));
+    (current === "install" || current === "default" || (current === "granted" && !subscribed))));
   if (current === "off") return null;
 
   function close() {
@@ -67,6 +72,10 @@ export function NewsNotifications() {
     setBusy(true);
     try {
       let state = permission();
+      if (state === "install") {
+        setMessage("Safari’de Paylaş menüsünden “Ana Ekrana Ekle”yi seçin. Ana Ekran’daki Koza TV simgesine dokunun. Bir haberi açıp “Bildirimleri aç”a dokunun. iOS veya iPadOS 16.4 ve üzeri gerekir.");
+        return;
+      }
       if (state === "unsupported" || state === "off") {
         setMessage("Bu tarayıcıda haber bildirimleri kullanılamıyor.");
         return;
@@ -102,12 +111,12 @@ export function NewsNotifications() {
           {answered && <p role="status">{message}</p>}
           <div className="invite-actions">
             <button type="button" ref={closeButton} onClick={close}>{answered ? "Kapat" : "Şimdi değil"}</button>
-            {(!answered || (!busy && !subscribed && current !== "denied")) &&
+            {(!answered || (!busy && !subscribed && current !== "denied" && current !== "install")) &&
               <button type="button" className="invite-primary" onClick={() => {
                 closeButton.current?.focus({ preventScroll: true });
                 setAnswered(true);
                 void activate();
-              }}>{answered ? "Tekrar dene" : "Bildirimleri aç"}</button>}
+              }}>{answered ? "Tekrar dene" : current === "install" ? "Nasıl açılır?" : "Bildirimleri aç"}</button>}
           </div>
         </div>
       </aside>, host)}
