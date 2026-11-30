@@ -4,7 +4,7 @@ export const application = "6c971dad-7294-4993-bc89-ddde1022ad67-7";
 const cdn = "https://cdn2.bildirt.com";
 export const sdkUrl = cdn + "/BildirtSDKfiles.js";
 
-type Messaging = { getToken(): Promise<string> };
+type Messaging = { getToken(options: { serviceWorkerRegistration: ServiceWorkerRegistration }): Promise<string> };
 type BildirtWindow = Window & {
   uygulamaid?: string;
   firebase?: { apps: unknown[]; messaging(): Messaging };
@@ -55,16 +55,49 @@ function localRegistration() {
   try { return localStorage.getItem("Bildirt_token_id"); } catch { return null; }
 }
 
+function waitForActivation(worker: ServiceWorker) {
+  return new Promise<void>((resolve, reject) => {
+    const timeout = window.setTimeout(() => finish(false), 15000);
+    function finish(active: boolean) {
+      window.clearTimeout(timeout);
+      worker.removeEventListener("statechange", check);
+      if (active) resolve();
+      else reject(new Error("Bildirim servisi etkinleşmedi."));
+    }
+    function check() {
+      if (worker.state === "activated") finish(true);
+      else if (worker.state === "redundant") finish(false);
+    }
+    worker.addEventListener("statechange", check);
+    check();
+  });
+}
+
+async function activeRegistration() {
+  const registration = await navigator.serviceWorker.register("/BildirtSDK-sw.js", { scope: "/bildirt-bildirim-sistemi" });
+  const worker = registration.active ?? registration.installing ?? registration.waiting;
+  if (!worker) throw new Error("Bildirim servisi bulunamadı.");
+  await waitForActivation(worker);
+  return registration;
+}
+
 async function enroll(client: BildirtWindow) {
+  const registration = await activeRegistration();
   await loadSdk(client);
   // SDK, uygulamanın Firebase ayarlarını kendi CDN'inden asenkron olarak alır.
   for (let attempt = 0; !client.firebase?.apps.length && attempt < 60; attempt++) await pause(150);
   if (!client.firebase?.apps.length || !client.saveToken || Notification.permission !== "granted") {
     throw new Error("Bildirt hazır değil.");
   }
+  const messaging = client.firebase.messaging();
+  const requestToken = () => messaging.getToken({ serviceWorkerRegistration: registration });
   let timeout = 0;
   const token = await Promise.race([
-    client.firebase.messaging().getToken(),
+    requestToken().catch(async error => {
+      if (error?.name !== "AbortError" || Notification.permission !== "granted") throw error;
+      await pause(650);
+      return requestToken();
+    }),
     new Promise<never>((_, reject) => {
       timeout = window.setTimeout(() => reject(new Error("Tarayıcı bildirim servisine ulaşılamadı.")), 20000);
     }),
