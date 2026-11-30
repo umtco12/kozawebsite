@@ -1,3 +1,4 @@
+import { ResponsiveImage, sectionCardSizes, sectionLeadSizes } from "../responsive-image";
 import type { Metadata } from "next";
 import { listBreakingArticles, listCategories } from "../../db";
 import { SiteFooter, SiteHeader, navCategories } from "../site-chrome";
@@ -69,7 +70,7 @@ export default async function BreakingPage() {
             {lead && (
               <a className="section-lead" href={`/haber/${lead.slug}`}>
                 <div className="section-lead-thumb">
-                  <img src={lead.heroImage} alt={lead.imageAlt} />
+                  <ResponsiveImage src={lead.heroImage} sizes={sectionLeadSizes} preferredWidth={768} alt={lead.imageAlt} />
                   {isActiveBreaking(lead) && <b className="breaking-ribbon">SON DAKİKA</b>}
                 </div>
                 <div>
@@ -86,7 +87,7 @@ export default async function BreakingPage() {
                 {highlights.map((article) => (
                   <a className="section-card" href={`/haber/${article.slug}`} key={article.id}>
                     <div className="section-card-thumb">
-                      <img src={article.heroImage} alt={article.imageAlt} loading="lazy" />
+                      <ResponsiveImage src={article.heroImage} sizes={sectionCardSizes} preferredWidth={480} alt={article.imageAlt} loading="lazy" />
                       {isActiveBreaking(article) && <b className="breaking-ribbon">SON DAKİKA</b>}
                     </div>
                     <span>{article.category}</span>
@@ -112,7 +113,7 @@ export default async function BreakingPage() {
                           <span>{isActiveBreaking(article) ? "SON DAKİKA" : article.category}</span>
                           <h3>{displayTitle(article.title)}</h3>
                         </div>
-                        <img src={article.heroImage} alt="" loading="lazy" />
+                        <ResponsiveImage src={article.heroImage} sizes="96px" preferredWidth={480} alt="" loading="lazy" />
                       </a>
                     ))}
                   </section>
@@ -130,7 +131,7 @@ export default async function BreakingPage() {
               <strong>Son dakika işaretliler</strong>
               {flagged.length ? flagged.slice(0, 6).map((article) => (
                 <a className="aside-row" href={`/haber/${article.slug}`} key={article.id}>
-                  <img src={article.heroImage} alt="" loading="lazy" />
+                  <ResponsiveImage src={article.heroImage} sizes="76px" preferredWidth={480} alt="" loading="lazy" />
                   <span><b>{clock(article.publishedAt)}</b>{displayTitle(article.title)}</span>
                 </a>
               )) : <p className="aside-empty">Şu anda son dakika olarak işaretlenmiş haber yok. Editör, haber düzenleme ekranındaki <b>Son dakika</b> kutusuyla bu listeyi yönetir.</p>}

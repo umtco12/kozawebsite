@@ -1,3 +1,4 @@
+import { ResponsiveImage } from "../responsive-image";
 import type { Metadata } from "next";
 import { listPublishedArticles, searchArticles } from "../../db";
 import { SiteFooter, SiteHeader, navCategories } from "../site-chrome";
@@ -34,7 +35,7 @@ export default async function SearchPage({ searchParams }: Props) {
       <div className="wrap category-list">
         {results.length ? results.map((article) => (
           <a href={`/haber/${article.slug}`} className="category-card" key={article.id}>
-            <img src={article.heroImage} alt={article.imageAlt} />
+            <ResponsiveImage src={article.heroImage} sizes="(max-width: 600px) 115px, (max-width: 850px) 48vw, min(400px, 32vw)" preferredWidth={480} alt={article.imageAlt} />
             <div>
               <span>{article.category}</span>
               <h2>{displayTitle(article.title)}</h2>

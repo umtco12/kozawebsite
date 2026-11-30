@@ -1,3 +1,4 @@
+import { ResponsiveImage } from "../../responsive-image";
 import { TwitterWidgets } from "../../twitter-widgets";
 import type { ContentBlock } from "../../../db";
 import { moveSocialEmbedsToEnd } from "../../../db/rich-text.mjs";
@@ -31,7 +32,7 @@ export function ArticleBlocks({ blocks, excludeVideoUrl = "", lazyImages = false
     if (block.type === "heading") return <h2 key={block.id}>{block.content}</h2>;
     if (block.type === "quote") return <blockquote key={block.id}>{block.content}</blockquote>;
     if (block.type === "list") return <ul key={block.id}>{block.content.split("\n").filter(Boolean).map((item) => <li key={item}>{item}</li>)}</ul>;
-    if (block.type === "image" && safeMedia(block.content)) return <figure className="article-inline-media" key={block.id}><img src={block.content} alt={block.caption || "Haber görseli"} loading={lazyImages ? "lazy" : undefined} />{block.caption && <figcaption>{block.caption}</figcaption>}</figure>;
+    if (block.type === "image" && safeMedia(block.content)) return <figure className="article-inline-media" key={block.id}><ResponsiveImage src={block.content} sizes="(max-width: 760px) calc(100vw - 26px), (max-width: 1050px) calc(100vw - 40px), 715px" preferredWidth={768} alt={block.caption || "Haber görseli"} loading={lazyImages ? "lazy" : undefined} />{block.caption && <figcaption>{block.caption}</figcaption>}</figure>;
     if (block.type === "video") { if (excludeVideoUrl && block.content === excludeVideoUrl) return null; return <ArticleVideoPlayer key={block.id} src={block.content} title={block.caption || "Haber videosu"} />; }
     if (block.type === "embed" && /^https:\/\//i.test(block.content)) return <p className="article-embed" key={block.id}><a href={block.content} target="_blank" rel="noreferrer nofollow">Sosyal medya içeriğini görüntüle →</a></p>;
     return block.type === "paragraph" ? <p key={block.id}>{block.content}</p> : null;

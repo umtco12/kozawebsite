@@ -1,3 +1,4 @@
+import { ResponsiveImage } from "../responsive-image";
 import type { Metadata } from "next";
 import { listPublishedArticles, listVideoArticles } from "../../db";
 import { SiteFooter, SiteHeader, navCategories } from "../site-chrome";
@@ -37,7 +38,7 @@ export default async function VideoCenter() {
       <div className="wrap video-center-grid">
         {videos.length ? videos.map((article) => (
           <a href={`/haber/${article.slug}`} className="video-card" key={article.id}>
-            <div className="video-thumb"><img src={article.heroImage} alt={article.imageAlt} /><i aria-hidden="true">▶</i></div>
+            <div className="video-thumb"><ResponsiveImage src={article.heroImage} sizes="(max-width: 640px) calc(100vw - 24px), (max-width: 1000px) 48vw, min(400px, 32vw)" preferredWidth={480} alt={article.imageAlt} /><i aria-hidden="true">▶</i></div>
             <span>{article.category}</span>
             <h2>{displayTitle(article.title)}</h2>
             <time>{stamp(article.publishedAt)}</time>

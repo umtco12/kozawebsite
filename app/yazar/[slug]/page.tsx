@@ -1,3 +1,4 @@
+import { ResponsiveImage } from "../../responsive-image";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAuthorBySlug, listArticlesByAuthor } from "../../../db";
@@ -46,7 +47,7 @@ export default async function AuthorPage({ params }: Props) {
       <div className="wrap category-list">
         {articles.map((article, index) => (
           <a href={`/haber/${article.slug}`} className={index === 0 ? "category-card lead-category" : "category-card"} key={article.id}>
-            <img src={article.heroImage} alt={article.imageAlt} />
+            <ResponsiveImage src={article.heroImage} sizes={index === 0 ? "(max-width: 600px) 115px, (max-width: 850px) min(680px, 96vw), min(480px, 38vw)" : "(max-width: 600px) 115px, (max-width: 850px) 48vw, min(400px, 32vw)"} preferredWidth={480} alt={article.imageAlt} />
             <div>
               <span>{article.category}</span>
               <h2>{displayTitle(article.title)}</h2>

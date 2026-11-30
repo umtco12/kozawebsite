@@ -1,3 +1,4 @@
+import { ResponsiveImage, sectionCardSizes, sectionLeadSizes } from "../../responsive-image";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCategoryBySlug, listCategories, listCategoryPage, listLatestArticles } from "../../../db";
@@ -62,7 +63,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           <div>
             {page === 1 && lead && (
               <a className="section-lead" href={`/haber/${lead.slug}`}>
-                <div className="section-lead-thumb"><img src={lead.heroImage} alt={lead.imageAlt} />{isActiveBreaking(lead) ? <b className="breaking-ribbon">SON DAKİKA</b> : null}</div>
+                <div className="section-lead-thumb"><ResponsiveImage src={lead.heroImage} sizes={sectionLeadSizes} preferredWidth={768} alt={lead.imageAlt} />{isActiveBreaking(lead) ? <b className="breaking-ribbon">SON DAKİKA</b> : null}</div>
                 <div>
                   <span style={{ background: category.color }}>{lead.category}</span>
                   <h2>{displayTitle(lead.title)}</h2>
@@ -75,7 +76,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             <div className="section-grid">
               {gridArticles.slice(0, 6).map((article) => (
                 <a className="section-card" href={`/haber/${article.slug}`} key={article.id}>
-                  <div className="section-card-thumb"><img src={article.heroImage} alt={article.imageAlt} loading="lazy" />{isActiveBreaking(article) ? <b className="breaking-ribbon">SON DAKİKA</b> : null}</div>
+                  <div className="section-card-thumb"><ResponsiveImage src={article.heroImage} sizes={sectionCardSizes} preferredWidth={480} alt={article.imageAlt} loading="lazy" />{isActiveBreaking(article) ? <b className="breaking-ribbon">SON DAKİKA</b> : null}</div>
                   <span style={{ color: category.color }}>{article.category}</span>
                   <h3>{displayTitle(article.title)}</h3>
                   <time>{stamp(article.publishedAt)}</time>
@@ -88,7 +89,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             {gridArticles.length > 6 && <div className="section-grid">
               {gridArticles.slice(6).map((article) => (
                 <a className="section-card" href={`/haber/${article.slug}`} key={article.id}>
-                  <div className="section-card-thumb"><img src={article.heroImage} alt={article.imageAlt} loading="lazy" />{isActiveBreaking(article) ? <b className="breaking-ribbon">SON DAKİKA</b> : null}</div>
+                  <div className="section-card-thumb"><ResponsiveImage src={article.heroImage} sizes={sectionCardSizes} preferredWidth={480} alt={article.imageAlt} loading="lazy" />{isActiveBreaking(article) ? <b className="breaking-ribbon">SON DAKİKA</b> : null}</div>
                   <span style={{ color: category.color }}>{article.category}</span>
                   <h3>{displayTitle(article.title)}</h3>
                   <time>{stamp(article.publishedAt)}</time>
@@ -114,7 +115,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
               <strong>Sitede son dakika</strong>
               {sidebar.map((article) => (
                 <a className="aside-row" href={`/haber/${article.slug}`} key={article.id}>
-                  <img src={article.heroImage} alt="" loading="lazy" />
+                  <ResponsiveImage src={article.heroImage} sizes="76px" preferredWidth={480} alt="" loading="lazy" />
                   <span><b>{article.category}</b>{displayTitle(article.title)}</span>
                 </a>
               ))}

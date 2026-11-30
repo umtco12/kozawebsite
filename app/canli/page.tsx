@@ -1,3 +1,4 @@
+import { ResponsiveImage } from "../responsive-image";
 import type { Metadata } from "next";
 import { getBroadcastSchedule, getSiteSettings, listPublishedArticles } from "../../db";
 import { SiteFooter, SiteHeader, navCategories } from "../site-chrome";
@@ -49,7 +50,7 @@ export default async function Live() {
           {flow.items.map((item) => (
             <div className={`live-flow-row live-flow-${item.state}`} key={`${item.days}-${item.time}`}>
               <time dateTime={item.time}>{item.time}<em>–{item.end}</em></time>
-              {item.image ? <img src={item.image} alt="" loading="lazy" decoding="async" /> : null}
+              {item.image ? <ResponsiveImage src={item.image} sizes="44px" preferredWidth={480} alt="" loading="lazy" decoding="async" /> : null}
               <div>
                 <strong>{item.title}</strong>
                 <small>{item.host || "Koza TV"}</small>
@@ -65,7 +66,7 @@ export default async function Live() {
         <div className="live-news-list">
           {articles.map((article) => (
             <a href={`/haber/${article.slug}`} key={article.id}>
-              <img src={article.heroImage} alt={article.imageAlt} />
+              <ResponsiveImage src={article.heroImage} sizes="auto, (max-width: 640px) calc(100vw - 24px), (max-width: 1000px) 32vw, 235px" preferredWidth={480} loading="lazy" alt={article.imageAlt} />
               <div><span>{article.category}</span><h3>{article.title}</h3></div>
             </a>
           ))}

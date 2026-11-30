@@ -4719,3 +4719,63 @@ test("isteğe bağlı yazar kaynaktan bağımsız kaydedilir ve haber tarihleri 
   assert.equal(previous.querySelector(".source-box strong").textContent, "AA");
   assert.deepEqual([...previous.querySelectorAll(".continuous-meta time")].map(el => el.dateTime), [first.publishedAt, cleared.contentModifiedAt].map(ts => new Date(ts).toISOString()));
 });
+
+test("ziyaretçi haber görselleri hazır WebP adaylarını sunar ve paylaşım kapağını korur", async (t) => {
+  const db = new Database(process.env.KOZA_DB_PATH);
+  const prefix = "webp-rota-denemesi-";
+  t.after(() => {
+    db.prepare("DELETE FROM articles WHERE slug LIKE ?").run(prefix + "%");
+    db.close();
+  });
+  const hash = "abcdeabcdeabcdeabcdeabcdeabcde12";
+  const original = `/media/2099/11/${hash}.jpg`;
+  const sourceFile = join(process.env.KOZA_MEDIA_PATH, original.slice("/media/".length));
+  await mkdir(dirname(sourceFile), { recursive: true });
+  await sharp({ create: { width: 1600, height: 900, channels: 3, background: "#557799" } }).jpeg().toFile(sourceFile);
+  const add = db.prepare(`INSERT INTO articles
+    (slug,title,spot,body,category,status,hero_image,image_alt,author,video_url,is_featured,
+     homepage_order,is_breaking,published_at,created_at,updated_at,content_blocks)
+    VALUES (?,?,'Spot','Metin',?,'published',?,'Deneme fotoğrafı','Webp Muhabiri',
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ',1,0,1,?,?,?,?)`);
+  const latest = db.prepare("SELECT MAX(published_at) AS last FROM articles").get().last;
+  const now = Math.max(Date.now(), latest + 10);
+  const blocks = JSON.stringify([{ id: "foto", type: "image", content: original, caption: "Haber içi fotoğraf" }]);
+  for (let index = 0; index < 10; index++) {
+    const at = now - index;
+    add.run(prefix + index, "Webprota haber " + index, index === 2 ? "Ekonomi" : "Gündem", original, at, at, at, blocks);
+  }
+  const articlePath = "/haber/" + prefix + "0";
+  const routes = [
+    [articlePath, [".article-figure", ".continuous-article > figure", ".article-inline-media"]],
+    ["/canli", [".live-news-list"]],
+    ["/son-dakika", [".section-lead", ".section-grid", ".feed-row", ".aside-row"]],
+    ["/kategori/gundem", [".section-lead", ".section-grid", ".aside-row"]],
+    ["/arama?q=Webprota", [".category-list"]],
+    ["/yazar/webp-muhabiri", [".category-list"]],
+    ["/videolar", [".video-center-grid"]],
+    ["/foto-galeri", [".photo-gallery-lead", ".photo-gallery-grid"]],
+    ["/foto-galeri/" + prefix + "0", [".photo-gallery-frames"]],
+  ];
+  const expected = responsiveImageAttributes(original, { sizes: "100vw" });
+  for (const [path, containers] of routes) {
+    const { document } = new JSDOM(await html(path)).window;
+    for (const container of containers) {
+      const images = [...document.querySelectorAll(container + " img")].filter(img => img.src.includes(hash));
+      assert.ok(images.length, path + " " + container + " test fotoğrafını göstermeli");
+      for (const img of images) {
+        assert.equal(img.srcset, expected.srcSet, path + " " + container);
+        assert.match(img.getAttribute("src"), /^\/media\/_variants\/.+\.webp$/);
+        assert.ok(img.sizes);
+      }
+    }
+    if (path === articlePath) {
+      assert.ok(document.querySelector('meta[property="og:image"]').content.endsWith(original));
+      assert.notEqual(document.querySelector(".article-figure img").getAttribute("loading"), "lazy");
+      assert.equal(document.querySelector(".continuous-article > figure img").getAttribute("loading"), "lazy");
+    }
+  }
+  const thumbnail = await anonymousRequest(responsiveImageAttributes(original, { preferredWidth: 480 }).src);
+  assert.equal(thumbnail.status, 200);
+  assert.equal(thumbnail.headers.get("content-type"), "image/webp");
+  assert.equal((await sharp(Buffer.from(await thumbnail.arrayBuffer())).metadata()).width, 480);
+});
