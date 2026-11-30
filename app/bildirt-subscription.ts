@@ -81,6 +81,18 @@ async function activeRegistration() {
   return registration;
 }
 
+class TokenTimeout extends Error {}
+
+async function readToken(messaging: Messaging, registration: ServiceWorkerRegistration) {
+  let timeout = 0;
+  return Promise.race([
+    messaging.getToken({ serviceWorkerRegistration: registration }),
+    new Promise<never>((_, reject) => {
+      timeout = window.setTimeout(() => reject(new TokenTimeout("Tarayıcı bildirim servisine ulaşılamadı.")), 20000);
+    }),
+  ]).finally(() => window.clearTimeout(timeout));
+}
+
 async function enroll(client: BildirtWindow) {
   const registration = await activeRegistration();
   await loadSdk(client);
@@ -89,19 +101,22 @@ async function enroll(client: BildirtWindow) {
   if (!client.firebase?.apps.length || !client.saveToken || Notification.permission !== "granted") {
     throw new Error("Bildirt hazır değil.");
   }
+  // Yeni profilde SDK da bir push kaydı başlatır. İki subscribe çağrısını yarıştırma.
+  if (!localRegistration()) {
+    for (let i = 0; i < 24 && !await registration.pushManager.getSubscription(); i++) await pause(350);
+  }
   const messaging = client.firebase.messaging();
-  const requestToken = () => messaging.getToken({ serviceWorkerRegistration: registration });
-  let timeout = 0;
-  const token = await Promise.race([
-    requestToken().catch(async error => {
-      if (error?.name !== "AbortError" || Notification.permission !== "granted") throw error;
-      await pause(650);
-      return requestToken();
-    }),
-    new Promise<never>((_, reject) => {
-      timeout = window.setTimeout(() => reject(new Error("Tarayıcı bildirim servisine ulaşılamadı.")), 20000);
-    }),
-  ]).finally(() => window.clearTimeout(timeout));
+  let token: string;
+  try {
+    token = await readToken(messaging, registration);
+  } catch (error) {
+    if (Notification.permission !== "granted") throw error;
+    const pushStarting = typeof error === "object" && error !== null && "name" in error && error.name === "AbortError";
+    const sdkStalled = error instanceof TokenTimeout && await registration.pushManager.getSubscription();
+    if (!pushStarting && !sdkStalled) throw error;
+    await pause(650);
+    token = await readToken(messaging, registration);
+  }
   if (!token) throw new Error("Bildirim anahtarı alınamadı.");
   if (await registered(token)) return;
   // İzin, SDK yüklenmeden önce alındığı için yeni anahtarı SDK'nın kayıt yoluna ilet.

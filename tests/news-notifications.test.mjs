@@ -87,13 +87,14 @@ test("Yanıtsız izin isteği karttan kapatılabilir, yinelenen tıklama ikinci 
   await act(async()=>finish("default"));
 });
 
-function provider({ url=origin, permission="granted", lookup="", failure=false, acknowledge=true, requireActive=false, firstPushError=false }={}) {
+function provider({ url=origin, permission="granted", lookup="", failure=false, acknowledge=true, requireActive=false, firstPushError=false, stalledToken=false }={}) {
   const records=new Map(), calls={scripts:[],lookups:0,writes:0};
   const localStorage={getItem:k=>records.get(k),setItem:(k,v)=>records.set(k,v)};
-  const window={location:{origin:url},setTimeout:(fn,ms)=>setTimeout(fn,ms<6000?0:ms),clearTimeout};
+  const window={location:{origin:url},setTimeout:(fn,ms)=>setTimeout(fn,(ms<6000 || (stalledToken && ms===20000))?0:ms),clearTimeout};
   const worker = new EventTarget();
   worker.state = "installing";
-  const registration = { active:null, installing:worker, waiting:null };
+  const registration = { active:null, installing:worker, waiting:null, pushManager:{getSubscription:async()=>({})} };
+  let tokenRequests=0;
   const navigator = {serviceWorker:{ async register(path, options){
     assert.equal(path,"/BildirtSDK-sw.js"); assert.equal(options.scope,"/bildirt-bildirim-sistemi");
     setTimeout(()=>{ registration.active=worker; worker.state="activated"; worker.dispatchEvent(new Event("statechange")); },5);
@@ -105,6 +106,7 @@ function provider({ url=origin, permission="granted", lookup="", failure=false, 
     queueMicrotask(()=>{
       if(failure) return el.onerror();
       window.firebase={apps:[{}],messaging:()=>({getToken:async options=>{
+        if(stalledToken && tokenRequests++===0) return new Promise(()=>{});
         if(requireActive) assert.ok(registration.active && options.serviceWorkerRegistration===registration,"İlk anahtar isteği aktif Bildirt worker’ını beklemeli.");
         if(firstPushError) { firstPushError=false; throw Object.assign(new Error("Push service starting"),{name:"AbortError"}); }
         return "test-token";
@@ -135,4 +137,8 @@ test("İlk abonelikte Bildirt worker etkinleşmeden Firebase anahtarı istenmez"
 
 test("Tarayıcı push servisi bir kez geçici hata verirse yeni izin sormadan kayıt tamamlanır",async ()=>{
   const p=provider({requireActive:true,firstPushError:true}); await p.subscribe(); assert.equal(p.calls.writes,1);
+});
+
+test("SDK ilk anahtar çağrısını yanıtsız bıraksa da tarayıcı aboneliği oluştuğunda kaydı tamamlar",async ()=>{
+  const p=provider({requireActive:true,stalledToken:true}); await p.subscribe(); assert.equal(p.calls.writes,1);
 });
