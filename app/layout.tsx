@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import "./globals.css";
 import { getSiteSettings } from '../db';
 import { googleConfig } from '../db/google-model.mjs';
+import { application, sdkUrl } from "./bildirt-subscription";
 import { GoogleServices } from './google-services';
 import { GoogleAdSenseHead } from './google-head';
 import { googleBootstrapSource } from './google-consent.mjs';
@@ -15,7 +16,7 @@ const baseMetadata: Metadata = {
   },
   description:
     "Türkiye ve dünyadan son dakika haberleri, canlı yayın, ekonomi, spor, kültür-sanat ve güçlü köşe yazıları.",
-  manifest: "/site-manifest.json",
+  manifest: "/manifest.json?data=Bildirt",
   icons: {
     icon: [
       { url: "/koza-favicon-192.png", type: "image/png", sizes: "192x192" },
@@ -50,5 +51,9 @@ export default async function RootLayout({children}:{children:React.ReactNode}) 
   const config = googleConfig(getSiteSettings());
   const requestHeaders = await headers();
   const hostname = (requestHeaders.get('x-forwarded-host') || requestHeaders.get('host') || '').split(',')[0].trim().split(':')[0];
-  return <html lang="tr"><head><GoogleAdSenseHead config={config} hostname={hostname} bootstrap={googleBootstrapSource()} /></head><body>{children}<GoogleServices config={config} /></body></html>;
+  return <html lang="tr"><head>
+    {hostname === "www.kozatv.com.tr" && <template id="bildirt-kurulum" dangerouslySetInnerHTML={{
+      __html: `<script>var uygulamaid="${application}";</script><script src="${sdkUrl}"></script>`,
+    }} />}
+    <GoogleAdSenseHead config={config} hostname={hostname} bootstrap={googleBootstrapSource()} /></head><body>{children}<GoogleServices config={config} /></body></html>;
 }

@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { runInNewContext } from "node:vm";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { JSDOM } from "jsdom";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+const origin = "https://www.kozatv.com.tr";
+const key = "koza.haberBildirimleri.ertelemeBitisi";
+async function compile(name) {
+  const source = await readFile(new URL("../app/" + name, import.meta.url), "utf8");
+  return ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS,
+    jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
+}
+const [component, sdk] = await Promise.all([compile("news-notifications.tsx"), compile("bildirt-subscription.ts")]);
+
+async function mount(t, { url = origin, permission = "default", answer = "granted", article = true, supported = true, until, enroll } = {}) {
+  const {window} = new JSDOM((article ? '<div id="haber-bildirim-daveti" tabindex="-1"></div>' : "") + "<main></main>", {url});
+  window.isSecureContext = true;
+  const calls = { prompts: 0, registrations: 0 };
+  if (supported) {
+    window.PushManager = class {};
+    window.navigator.serviceWorker = {};
+    window.Notification = { permission, async requestPermission() {
+      calls.prompts++; this.permission = await (typeof answer === "function" ? answer() : answer); return this.permission;
+    } };
+  }
+  if (until) window.localStorage.setItem(key, String(until));
+  const api = {};
+  runInNewContext(component, { exports: api, window, navigator: window.navigator, localStorage: window.localStorage,
+    document:window.document, require: name => name === "./bildirt-subscription" ? { newsOrigin: origin, async subscribeToNews() {
+      calls.registrations++; if (enroll) await enroll();
+    } } : require(name) });
+  const previous = new Map(["window","document","IS_REACT_ACT_ENVIRONMENT"].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+  Object.assign(globalThis,{window,document:window.document,IS_REACT_ACT_ENVIRONMENT:true});
+  const root = createRoot(window.document.querySelector("main"));
+  t.after(async () => {
+    await act(async()=>root.unmount()); window.close();
+    for (const [k,d] of previous) { if(d) Object.defineProperty(globalThis,k,d); else delete globalThis[k]; }
+  });
+  await act(async()=>root.render(React.createElement(api.NewsNotifications)));
+  return { window, calls, card:()=>window.document.querySelector("aside"), text:()=>window.document.body.textContent,
+    click:label=>act(async()=>{
+      const button=[...window.document.querySelectorAll("button")].find(el=>el.textContent===label);
+      assert.ok(button,label); button.click();
+    }) };
+}
+
+test("İlk ziyarette yalnız haber sayfası davet gösterir; ağ kaydı ve tarayıcı izni tıklamayı bekler", async t=>{
+  for(const [name,settings,shown] of [["haber",{},true],["ana sayfa",{article:false},false],["başka alan adı",{url:"http://localhost"},false],
+    ["izin kapalı",{permission:"denied"},false],["desteksiz",{supported:false},false],["ertelenmiş",{until:Date.now()+60000},false],["süresi dolmuş",{until:Date.now()-1},true]]) {
+    await t.test(name,async t=>{
+      const ui=await mount(t,settings);
+      assert.equal(!!ui.card(),shown); assert.deepEqual(ui.calls,{prompts:0,registrations:0});
+    });
+  }
+});
+
+test("Şimdi değil üç gün erteler ve abonelik oluşturmaz",async t=>{
+  const ui=await mount(t); const now=Date.now();
+  await ui.click("Şimdi değil"); assert.equal(ui.card(),null);
+  const until=Number(ui.window.localStorage.getItem(key));
+  assert.ok(until>=now+259200000 && until<=Date.now()+259200000);
+  assert.deepEqual(ui.calls,{prompts:0,registrations:0});
+});
+
+test("İzin cevabına ve gerçek kayıt sonucuna göre kart geri bildirim verir",async t=>{
+  for(const [name,opts,prompts,registrations,message] of [
+    ["verilen izin",{},1,1,/Haber bildirimleriniz açık/], ["önceden izinli",{permission:"granted"},0,1,/Haber bildirimleriniz açık/],
+    ["kapatılan izin",{answer:"default"},1,0,/İzin verilmedi/],["engellenen izin",{answer:"denied"},1,0,/izni kapalı/],
+    ["sağlayıcı hatası",{enroll:()=>Promise.reject(Error())},1,1,/doğrulanamadı/],
+  ]) await t.test(name,async t=>{
+    const ui=await mount(t,opts); await ui.click("Bildirimleri aç");
+    assert.deepEqual(ui.calls,{prompts,registrations}); assert.match(ui.card().textContent,message);
+  });
+});
+
+test("Yanıtsız izin isteği karttan kapatılabilir, yinelenen tıklama ikinci izin isteğini açmaz",async t=>{
+  let finish;
+  const ui=await mount(t,{answer:()=>new Promise(r=>{finish=r;})});
+  await ui.click("Bildirimleri aç"); await ui.click("İşlem sürüyor…"); await ui.click("Kapat");
+  assert.equal(ui.card(),null); assert.deepEqual(ui.calls,{prompts:1,registrations:0});
+  await act(async()=>finish("default"));
+});
+
+function provider({ url=origin, permission="granted", lookup="", failure=false, acknowledge=true }={}) {
+  const records=new Map(), calls={scripts:[],lookups:0,writes:0};
+  const localStorage={getItem:k=>records.get(k),setItem:(k,v)=>records.set(k,v)};
+  const window={location:{origin:url},setTimeout:(fn,ms)=>setTimeout(fn,ms<6000?0:ms),clearTimeout};
+  const api={};
+  const document={createElement:()=>({remove(){}}),head:{appendChild(el){
+    calls.scripts.push(el.src);
+    queueMicrotask(()=>{
+      if(failure) return el.onerror();
+      window.firebase={apps:[{}],messaging:()=>({getToken:async()=>"test-token"})};
+      window.saveToken=()=>{calls.writes++;if(acknowledge)localStorage.setItem("Bildirt_token_id","confirmed");};
+      el.onload();
+    });
+  }}};
+  runInNewContext(sdk,{exports:api,document,window,localStorage,URL,AbortSignal,Notification:{permission},
+    fetch:async u=>{calls.lookups++;assert.equal(u.searchParams.get("token"),"test-token");return {ok:true,text:async()=>lookup};}});
+  return { subscribe:api.subscribeToNews,calls };
+}
+
+test("Bildirt SDK izin ve canlı alan adıyla sınırlıdır; boş sorgu sonucu, tekrar deneme ve sunucu onayı işlenir",async ()=>{
+  for(const config of [{url:"http://localhost"},{permission:"denied"},{permission:"default"}]){
+    const p=provider(config);await assert.rejects(p.subscribe());assert.equal(p.calls.scripts.length,0);
+  }
+  const p=provider(); await Promise.all([p.subscribe(),p.subscribe()]);
+  assert.deepEqual(p.calls,{scripts:["https://cdn2.bildirt.com/BildirtSDKfiles.js"],lookups:1,writes:1});
+  const existing=provider({lookup:'{"t_id":23}'});await existing.subscribe();assert.equal(existing.calls.writes,0);
+  const broken=provider({failure:true}); await assert.rejects(broken.subscribe()); await assert.rejects(broken.subscribe());assert.equal(broken.calls.scripts.length,2);
+  const missing=provider({acknowledge:false});await assert.rejects(missing.subscribe(),/doğrulanamadı/);
+});

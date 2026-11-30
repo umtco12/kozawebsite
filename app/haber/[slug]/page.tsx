@@ -82,6 +82,7 @@ export default async function ArticlePage({ params }: Props) {
 
   return <main className="article-page">
     <SiteHeader categories={navItems} active={`kategori/${slugify(article.category)}`} />
+    <div id="haber-bildirim-daveti" tabIndex={-1} />
     {showBreaking ? <div className="article-breaking"><div className="wrap"><b>SON DAKİKA</b><a href="/son-dakika">Koza TV Haber Merkezi gelişmeleri anlık olarak doğruluyor ve aktarıyor.</a></div></div> : null}
     <article className="article-container" data-article-path={`/haber/${article.slug}`} data-article-title={displayTitle(article.seoTitle || article.title)}>
       <div className="article-breadcrumb"><a href="/">Koza TV</a><span>›</span><a href={categoryHref}>{article.category}</a></div>

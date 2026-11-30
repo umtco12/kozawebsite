@@ -268,6 +268,12 @@ export function corporatePages(settings: Settings): CorporatePage[] {
           ],
         },
         {
+          heading: "Haber bildirimleri",
+          paragraphs: [
+            "Haber bildirimlerini açıp tarayıcınızda izin verdiğinizde, aboneliğiniz Bildirt ve Firebase Cloud Messaging üzerinden kurulur. Bildirimlerin cihazınıza ulaşması için tarayıcıya ait bildirim anahtarı işlenir. Bildirt abonelik sırasında IP adresinizi de alır. İzni tarayıcınızın Koza TV için sunduğu site ayarlarından kapatabilirsiniz.",
+          ],
+        },
+        {
           heading: "Değişiklikler",
           paragraphs: [
             "Koza TV, hizmetlerin veya mevzuatın değişmesi halinde bu metni güncelleyebilir. Güncel metin her zaman bu sayfada yayımlanır.",

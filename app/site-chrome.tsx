@@ -3,6 +3,7 @@ import { LiveData, MobileMenu, SearchBox } from "./site-client";
 import { corporateTitles, liveStream, socialLinks } from "./site-config";
 import { AdSlot } from "./ad-slot";
 import { BroadcastFlow } from "./broadcast-flow";
+import { NewsNotifications } from "./news-notifications";
 import { SocialIcon } from "./social-icon";
 
 /* Ziyaretçi sitesinin ortak başlık ve alt bölümü. Bütün sayfalar aynı çalışan menüyü kullanır. */
@@ -127,6 +128,7 @@ export function SiteFooter({ categories }: { categories: NavCategory[] }) {
             <a className="brand footer-brand" href="/" aria-label="Koza TV ana sayfa"><img src="/koza-logo-temiz.svg" alt="Koza TV" width={411} height={164} /></a>
             <p>Türkiye&apos;nin gündemi, güvenilir haber ve güçlü yorumla Koza TV&apos;de.</p>
             <SocialCluster labeled />
+            <NewsNotifications />
           </section>
 
           <nav className="footer-nav" aria-labelledby="footer-categories-title">

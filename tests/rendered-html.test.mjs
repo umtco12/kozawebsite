@@ -1,3 +1,4 @@
+import { JSDOM } from "jsdom";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -215,6 +216,26 @@ async function html(path) {
 function primaryArticleHtml(page) {
   return page.split('<section class="continuous-reading"')[0];
 }
+
+test("Bildirt kurulumu canlı alanında pasif şablonda durur, worker ve tek manifest kökten sunulur", async () => {
+  const path = "/haber/turkiyenin-gundemi-koza-tv-haber-merkezinde";
+  const article = await (await anonymousRequest(path, { headers: { "x-forwarded-host": "www.kozatv.com.tr" } })).text();
+  const doc = new JSDOM(article).window.document;
+  const setup = doc.querySelector("head template#bildirt-kurulum");
+  assert.ok(setup);
+  assert.equal(setup.content.querySelector("script[src]").src, "https://cdn2.bildirt.com/BildirtSDKfiles.js");
+  assert.equal(doc.querySelectorAll('script[src*="cdn2.bildirt.com"]').length, 0);
+  assert.equal(doc.querySelectorAll('link[rel="manifest"]').length, 1);
+  assert.equal(doc.querySelector('link[rel="manifest"]').getAttribute("href"), "/manifest.json?data=Bildirt");
+  assert.equal(doc.querySelectorAll("#haber-bildirim-daveti").length, 1);
+  assert.doesNotMatch(await html("/"), /id="haber-bildirim-daveti"/);
+  const manifest = await anonymousRequest("/manifest.json?data=Bildirt");
+  assert.equal(manifest.status, 200);
+  assert.equal((await manifest.json()).gcm_sender_id, "103953800507");
+  const worker = await anonymousRequest("/BildirtSDK-sw.js");
+  assert.equal(worker.status, 200);
+  assert.match(await worker.text(), /importScripts\('https:\/\/cdn2\.bildirt\.com\/BildirtSDK-sw\.js'\)/);
+});
 
 test("ana sayfa Koza TV haber deneyimini sunar", async () => {
   const body = await html("/");

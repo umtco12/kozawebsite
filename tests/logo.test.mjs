@@ -59,7 +59,7 @@ test("Koza küresi tarayıcı, Google ve mobil için eksiksiz site simgesi seti 
   assert.ok(layout.includes('url: "/koza-favicon-192.png"'), "Google için 48 pikselden büyük, kararlı PNG simgesi tanımlanmalı");
   assert.ok(layout.includes('url: "/koza-favicon-48.png"'), "Tarayıcı sekmeleri için 48 × 48 PNG tanımlanmalı");
   assert.ok(layout.includes('url: "/apple-touch-icon.png"'), "iOS ana ekran simgesi tanımlanmalı");
-  assert.ok(layout.includes('manifest: "/site-manifest.json"'), "Mobil site simgesi manifesti tanımlanmalı");
+  assert.ok(layout.includes('manifest: "/manifest.json?data=Bildirt"'), "Mobil site simgesi manifesti tanımlanmalı");
 
   const expectedSizes = new Map([
     ["public/koza-favicon-48.png", 48],
@@ -106,7 +106,8 @@ test("Koza küresi tarayıcı, Google ve mobil için eksiksiz site simgesi seti 
   assert.equal(ico.readUInt16LE(2), 1, "Tarayıcı simgesi ICO türünde olmalı");
   assert.equal(ico.readUInt16LE(4), 4, "ICO 16, 32, 48 ve 64 piksel katmanlarını taşımalı");
 
-  const manifest = JSON.parse(await readFile(new URL("public/site-manifest.json", root), "utf8"));
+  const manifest = JSON.parse(await readFile(new URL("public/manifest.json", root), "utf8"));
+  assert.equal(manifest.gcm_sender_id, "103953800507");
   assert.equal(manifest.name, "Koza TV");
   assert.equal(manifest.short_name, "Koza TV");
   assert.ok(manifest.icons.some((icon) => icon.src === "/koza-favicon-192.png" && icon.sizes === "192x192" && icon.purpose === "any"));

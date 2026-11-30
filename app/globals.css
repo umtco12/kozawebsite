@@ -1956,3 +1956,92 @@ footer .social-link{background:#111a23;border-color:#2a3540;color:#aeb7c1}
 @media(max-width:900px){.article-body{width:100%;max-width:720px;margin-inline:auto}}
 @media(max-width:600px){.article-body,.continuous-body{font-size:18px;line-height:1.75}}
 /* Haber okuma ölçeği sonu. */
+
+.footer-notifications {
+  max-width: 330px;
+  margin-top: 10px;
+  scroll-margin-block: 22px;
+}
+.footer-notifications button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #879aad;
+  border-radius: 4px;
+  background: #182531;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: start;
+}
+@media (hover: hover) {
+  .footer-notifications button:hover { background: #263747; }
+}
+.footer-notifications button:focus-visible {
+  outline: 3px solid #ff5259;
+  outline-offset: 3px;
+}
+.footer-notifications button[aria-disabled="true"] { cursor: wait; }
+.footer-notifications p:not(:empty) {
+  margin: 8px 0 0;
+  color: #b8c2cc;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.footer-notifications p:empty { margin: 0; }
+
+.article-notification-invite {
+  position: fixed;
+  z-index: 100;
+  inset-block-start: max(12px, env(safe-area-inset-top));
+  inset-inline: 12px;
+  width: fit-content;
+  max-width: 430px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  margin-inline: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid #35404b;
+  border-radius: 10px;
+  background: #151e28;
+  color: #fff;
+  box-shadow: 0 8px 30px #0c162640;
+}
+.article-notification-invite .invite-logo {
+  flex: 0 0 62px;
+  height: 34px;
+  background: url("/koza-logo-temiz.svg") no-repeat center / contain;
+}
+.invite-content { min-width: 0; }
+.invite-content h2 { margin: 0; font: 700 17px/1.4 var(--font-inter), sans-serif; }
+.invite-content p { margin: 6px 0 0; color: #dae1e8; font-size: 14px; line-height: 1.5; }
+.invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; }
+.invite-actions button, .invite-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: #e6ebef;
+  background: transparent;
+  font: 650 14px/1.25 var(--font-inter), sans-serif;
+  cursor: pointer;
+}
+.invite-actions .invite-primary { background: #c91724; color: #fff; }
+.invite-actions a { text-decoration: underline; text-underline-offset: 3px; }
+.invite-actions :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.invite-actions button[aria-disabled="true"] { cursor: wait; }
+@media (hover: hover) {
+  .invite-actions button:hover, .invite-actions a:hover { background: #303e4b; }
+  .invite-actions .invite-primary:hover { background: #a9131f; }
+}
+@media (max-width: 480px) {
+  .article-notification-invite { padding: 14px; gap: 12px; }
+  .article-notification-invite .invite-logo { flex-basis: 48px; height: 28px; }
+  .invite-content h2 { font-size: 16px; }
+  .invite-actions { gap: 4px 6px; }
+}
