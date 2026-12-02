@@ -153,30 +153,53 @@ export class PostgresDatabase {
     this.Client = Client;
     this.connectionString = connectionString;
     this.typeParser = createTypeParser();
-    this.client = this.connect();
+    this.client = null;
     this.depth = 0;
-    this.query("SET application_name='kozatv-web'; SET statement_timeout='10s'; SET lock_timeout='5s'");
-    const schema = this.query("SELECT to_regclass('public.articles') AS articles")[0];
-    if (!schema?.articles) throw new Error("PostgreSQL şeması hazır değil; önce SQLite → PostgreSQL aktarımı çalıştırılmalıdır.");
+    try {
+      const schema = this.query("SELECT to_regclass('public.articles') AS articles")[0];
+      if (!schema?.articles) throw new Error("PostgreSQL şeması hazır değil; önce SQLite → PostgreSQL aktarımı çalıştırılmalıdır.");
+    } catch (error) {
+      this.discardClient();
+      throw error;
+    }
   }
 
   connect() {
     const client = new this.Client({ types: this.typeParser });
-    client.connectSync(this.connectionString);
-    return client;
+    try {
+      client.connectSync(this.connectionString);
+      client.querySync("SET application_name='kozatv-web'; SET statement_timeout='10s'; SET lock_timeout='5s'");
+      return client;
+    } catch (error) {
+      try { client.end(); } catch { /* Preserve the connection error. */ }
+      throw error;
+    }
+  }
+
+  discardClient() {
+    const client = this.client;
+    this.client = null;
+    try { client?.end(); } catch { /* A failed native handle is already discarded. */ }
   }
 
   query(sql, values) {
-    try {
-      return this.client.querySync(sql, values);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const connectionFailure = /server closed the connection|connection.*(?:closed|lost|failed)|no connection to the server|terminating connection/i.test(message);
-      if (!connectionFailure || this.depth > 0) throw error;
-      try { this.client.end(); } catch { /* Kopmuş bağlantı zaten kapalı olabilir. */ }
-      this.client = this.connect();
-      this.client.querySync("SET application_name='kozatv-web'; SET statement_timeout='10s'; SET lock_timeout='5s'");
-      return this.client.querySync(sql, values);
+    if (this.closed) throw new Error("PostgreSQL bağlantısı kapatıldı.");
+    if (!this.client && this.depth > 0) throw new Error("PostgreSQL işlem bağlantısı kesildi.");
+    for (let attempt = 0; ; attempt += 1) {
+      this.client ??= this.connect();
+      try {
+        return this.client.querySync(sql, values);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const missingPointer = /^connection pointer is null$/i.test(message.trim());
+        const disconnected = missingPointer || /server closed the connection|connection.*(?:closed|lost|failed)|no connection to the server|terminating connection/i.test(message);
+        if (!disconnected) throw error;
+        this.discardClient();
+        // With a null libpq pointer no command was sent. A lost server reply,
+        // however, may belong to a write that already committed.
+        const safeRetry = sql === "BEGIN" || (missingPointer && /^\s*SELECT\b/i.test(sql));
+        if (this.depth > 0 || attempt > 0 || !safeRetry) throw error;
+      }
     }
   }
 
@@ -205,19 +228,26 @@ export class PostgresDatabase {
       this.depth += 1;
       try {
         const result = callback(...arguments_);
-        this.depth -= 1;
         this.query(nested ? `RELEASE SAVEPOINT ${savepoint}` : "COMMIT");
         return result;
       } catch (error) {
-        this.depth -= 1;
-        this.query(nested ? `ROLLBACK TO SAVEPOINT ${savepoint}` : "ROLLBACK");
+        if (this.client) {
+          try {
+            this.query(nested ? `ROLLBACK TO SAVEPOINT ${savepoint}` : "ROLLBACK");
+          } catch {
+            this.discardClient();
+          }
+        }
         throw error;
+      } finally {
+        this.depth -= 1;
       }
     };
   }
 
   close() {
-    this.client.end();
+    this.closed = true;
+    this.discardClient();
   }
 }
 
