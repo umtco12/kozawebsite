@@ -1,10 +1,13 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import "./schedule-photo-upload.css";
 
 type Field = { key: string; group: string; type: string; label: string; hint?: string; placeholder?: string; minLength?: number; maxLength?: number; required?: boolean };
 type Group = { id: string; label: string; description: string };
 type ScheduleRow = { time: string; end: string; title: string; host: string; image: string; days: string };
+type ScheduleDraft = ScheduleRow & { rowId: number; uploading?: boolean; photoError?: string; photoNotice?: string };
+const acceptedPhotos = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 type MediaAsset = { id: number; publicUrl: string; originalName: string; altText: string };
 
 const emptyRow: ScheduleRow = { time: "", end: "", title: "", host: "", image: "", days: "hafta-ici" };
@@ -20,7 +23,9 @@ export function SiteSettingsPanel({ canEdit }: { canEdit: boolean }) {
   const [fields, setFields] = useState<Field[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
-  const [schedule, setSchedule] = useState<ScheduleRow[]>([]);
+  const [schedule, setSchedule] = useState<ScheduleDraft[]>([]);
+  const nextRowId = useRef(0);
+  const uploading = schedule.some((row) => row.uploading);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -34,7 +39,7 @@ export function SiteSettingsPanel({ canEdit }: { canEdit: boolean }) {
     setFields(data.fields ?? []); setGroups(data.groups ?? []); setValues(data.settings ?? {});
     try {
       const rows = JSON.parse(data.settings?.broadcastSchedule ?? "[]");
-      setSchedule(Array.isArray(rows) ? rows.map((row: Partial<ScheduleRow>) => ({ ...emptyRow, ...row, days: row.days ?? "her-gun" })) : []);
+      setSchedule(Array.isArray(rows) ? rows.map((row: Partial<ScheduleRow>) => ({ ...emptyRow, ...row, days: row.days ?? "her-gun", rowId: nextRowId.current++ })) : []);
     } catch { setSchedule([]); }
   }, []);
 
@@ -57,20 +62,61 @@ export function SiteSettingsPanel({ canEdit }: { canEdit: boolean }) {
 
   function update(key: string, value: string) { setValues((current) => ({ ...current, [key]: value })); }
 
-  function updateRow(index: number, patch: Partial<ScheduleRow>) {
-    setSchedule((current) => current.map((row, position) => (position === index ? { ...row, ...patch } : row)));
+  function updateRow(rowId: number, patch: Partial<ScheduleDraft>) {
+    setSchedule((current) => current.map((row) => (row.rowId === rowId ? { ...row, ...patch } : row)));
+  }
+
+  async function uploadPhoto(row: ScheduleDraft, file?: File) {
+    if (!file || !canEdit || saving || row.uploading) return;
+    const supportedPhoto = file.type ? acceptedPhotos.includes(file.type) : /\.(?:jpe?g|png|webp|gif)$/i.test(file.name);
+    if (!supportedPhoto || !file.size || file.size > 12 * 1024 * 1024) {
+      updateRow(row.rowId, { photoError: "JPG, PNG, WebP veya GIF seçin. Dosya boş olmamalı ve en fazla 12 MB olmalı.", photoNotice: "" });
+      return;
+    }
+    updateRow(row.rowId, { uploading: true, photoError: "", photoNotice: "" });
+    setPickerRow((current) => current === row.rowId ? null : current);
+    const form = new FormData();
+    form.set("file", file);
+    form.set("altText", row.host.trim() || row.title.trim() || file.name);
+    try {
+      const response = await fetch("/api/media", { method: "POST", body: form });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        updateRow(row.rowId, { photoError: data?.error || "Fotoğraf yüklenemedi. Tekrar deneyin." });
+        return;
+      }
+      const media = data?.media;
+      if (!acceptedPhotos.includes(media?.mimeType) || typeof media.publicUrl !== "string" || !media.publicUrl.startsWith("/media/")) {
+        updateRow(row.rowId, { photoError: "Yüklenen dosya geçerli bir fotoğraf değil." });
+        return;
+      }
+      updateRow(row.rowId, { image: media.publicUrl, photoNotice: "Fotoğraf hazır. Yayına almak için ayarları kaydedin." });
+      setLibrary([]);
+    } catch {
+      updateRow(row.rowId, { photoError: "Sunucuya ulaşılamadı. Fotoğrafı tekrar yükleyin." });
+    } finally {
+      updateRow(row.rowId, { uploading: false });
+    }
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (!canEdit || uploading || saving) return;
     setSaving(true); setErrors({}); setMessage("Ayarlar kaydediliyor…");
     const payload: Record<string, unknown> = {};
     for (const field of fields) payload[field.key] = field.type === "bool" ? values[field.key] === "1" : values[field.key] ?? "";
-    payload.broadcastSchedule = schedule;
-    const response = await fetch("/api/settings", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
-    const data = await response.json(); setSaving(false);
-    if (!response.ok) { setErrors(data.fields ?? {}); setMessage(data.error ?? "Ayarlar kaydedilemedi."); return; }
-    setValues(data.settings); setMessage("Ayarlar kaydedildi ve sitede yayına alındı.");
+    payload.broadcastSchedule = schedule.map(({ time, end, title, host, days, image }) => ({ time, end, title, host, days, image }));
+    try {
+      const response = await fetch("/api/settings", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      const data = await response.json();
+      if (!response.ok) { setErrors(data.fields ?? {}); setMessage(data.error ?? "Ayarlar kaydedilemedi."); return; }
+      setValues(data.settings); setMessage("Ayarlar kaydedildi ve sitede yayına alındı.");
+      setSchedule((rows) => rows.map((row) => ({ ...row, photoNotice: "" })));
+    } catch {
+      setMessage("Ayarlar kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -103,46 +149,58 @@ export function SiteSettingsPanel({ canEdit }: { canEdit: boolean }) {
         ))}
 
         <section className="editor-section">
-          <div className="editor-section-head"><span>05</span><div><h2>Yayın akışı</h2><p>Site başlığındaki şerit ve canlı yayın sayfası bu akışı kullanır. Saatler Türkiye saatidir. Bitiş boş bırakılırsa program bir sonraki başlangıca kadar sürer; sunucu fotoğrafı medya kütüphanesinden seçilir.</p></div></div>
+          <div className="editor-section-head"><span>05</span><div><h2>Yayın akışı</h2><p>Site başlığındaki şerit ve canlı yayın sayfası bu akışı kullanır. Saatler Türkiye saatidir. Bitiş boş bırakılırsa program bir sonraki başlangıca kadar sürer. Sunucu fotoğrafını cihazınızdan yükleyebilir veya kütüphaneden seçebilirsiniz.</p></div></div>
           <div className="schedule-editor">
             {schedule.map((row, index) => (
-              <div className="schedule-row" key={index}>
+              <div className="schedule-row" key={row.rowId}>
                 <div className="schedule-photo">
                   {row.image ? <img src={row.image} alt="" /> : <span aria-hidden="true">FOTO</span>}
-                  {canEdit && <button type="button" onClick={() => setPickerRow(pickerRow === index ? null : index)} aria-expanded={pickerRow === index}>{row.image ? "Değiştir" : "Fotoğraf seç"}</button>}
-                  {canEdit && row.image && <button type="button" className="quiet" onClick={() => updateRow(index, { image: "" })}>Kaldır</button>}
+                  {canEdit && <label className="schedule-upload">
+                    {row.uploading ? "Yükleniyor…" : "Bilgisayardan yükle"}
+                    <input type="file" aria-label={`Bilgisayardan yükle · ${index + 1}. satırın sunucu fotoğrafı`} accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" disabled={row.uploading || saving}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        void uploadPhoto(row, file);
+                      }} />
+                  </label>}
+                  {canEdit && <button type="button" disabled={row.uploading || saving} onClick={() => setPickerRow(pickerRow === row.rowId ? null : row.rowId)} aria-expanded={pickerRow === row.rowId}>{row.image ? "Değiştir" : "Fotoğraf seç"}</button>}
+                  {canEdit && row.image && <button type="button" className="quiet" disabled={row.uploading || saving} onClick={() => updateRow(row.rowId, { image: "", photoNotice: "", photoError: "" })}>Kaldır</button>}
                 </div>
                 <div className="schedule-fields">
-                  <label>Başlangıç<input aria-label={`${index + 1}. satır başlangıç saati`} value={row.time} placeholder="08:00" disabled={!canEdit} onChange={(event) => updateRow(index, { time: event.target.value })} /></label>
-                  <label>Bitiş<input aria-label={`${index + 1}. satır bitiş saati`} value={row.end} placeholder="10:00" disabled={!canEdit} onChange={(event) => updateRow(index, { end: event.target.value })} /></label>
-                  <label className="wide">Program<input aria-label={`${index + 1}. satır programı`} value={row.title} placeholder="Sabah Mesaisi" disabled={!canEdit} onChange={(event) => updateRow(index, { title: event.target.value })} /></label>
-                  <label className="wide">Sunucu<input aria-label={`${index + 1}. satır sunucusu`} value={row.host} placeholder="Sinem Gündem" disabled={!canEdit} onChange={(event) => updateRow(index, { host: event.target.value })} /></label>
+                  <label>Başlangıç<input aria-label={`${index + 1}. satır başlangıç saati`} value={row.time} placeholder="08:00" disabled={!canEdit} onChange={(event) => updateRow(row.rowId, { time: event.target.value })} /></label>
+                  <label>Bitiş<input aria-label={`${index + 1}. satır bitiş saati`} value={row.end} placeholder="10:00" disabled={!canEdit} onChange={(event) => updateRow(row.rowId, { end: event.target.value })} /></label>
+                  <label className="wide">Program<input aria-label={`${index + 1}. satır programı`} value={row.title} placeholder="Sabah Mesaisi" disabled={!canEdit} onChange={(event) => updateRow(row.rowId, { title: event.target.value })} /></label>
+                  <label className="wide">Sunucu<input aria-label={`${index + 1}. satır sunucusu`} value={row.host} placeholder="Sinem Gündem" disabled={!canEdit} onChange={(event) => updateRow(row.rowId, { host: event.target.value })} /></label>
                   <label>Yayın günü
-                    <select aria-label={`${index + 1}. satır yayın günü`} value={row.days} disabled={!canEdit} onChange={(event) => updateRow(index, { days: event.target.value })}>
+                    <select aria-label={`${index + 1}. satır yayın günü`} value={row.days} disabled={!canEdit} onChange={(event) => updateRow(row.rowId, { days: event.target.value })}>
                       {dayScopes.map((scope) => <option value={scope.value} key={scope.value}>{scope.label}</option>)}
                     </select>
                   </label>
                 </div>
-                {canEdit && <button type="button" className="schedule-remove" aria-label={`${index + 1}. satırı kaldır`} onClick={() => { setPickerRow(null); setSchedule(schedule.filter((_, position) => position !== index)); }}>×</button>}
-                {pickerRow === index && (
+                {canEdit && <button type="button" className="schedule-remove" aria-label={`${index + 1}. satırı kaldır`} onClick={() => { setPickerRow(null); setSchedule((rows) => rows.filter((item) => item.rowId !== row.rowId)); }}>×</button>}
+                {row.uploading && <small className="schedule-photo-feedback" role="status">Fotoğraf yükleniyor…</small>}
+                {row.photoError && <small className="schedule-photo-feedback" role="alert">{row.photoError}</small>}
+                {row.photoNotice && <small className="schedule-photo-feedback" role="status">{row.photoNotice}</small>}
+                {canEdit && pickerRow === row.rowId && (
                   <div className="schedule-picker" aria-label={`${index + 1}. satır için fotoğraf kütüphanesi`}>
                     {library.length ? library.map((item) => (
-                      <button type="button" className={row.image === item.publicUrl ? "selected" : ""} key={item.id} onClick={() => { updateRow(index, { image: item.publicUrl }); setPickerRow(null); }}>
+                      <button type="button" className={row.image === item.publicUrl ? "selected" : ""} key={item.id} onClick={() => { updateRow(row.rowId, { image: item.publicUrl, photoError: "", photoNotice: "" }); setPickerRow(null); }}>
                         <img src={item.publicUrl} alt={item.altText} />
                         <span>{item.originalName}</span>
                       </button>
-                    )) : <p>Medya kütüphanesinde fotoğraf bulunamadı. Sunucu fotoğraflarını önce <b>Medya Kütüphanesi</b> ekranından yükleyin.</p>}
+                    )) : <p>Medya kütüphanesinde fotoğraf bulunamadı. <b>Bilgisayardan yükle</b> ile cihazınızdan bir görsel ekleyebilirsiniz.</p>}
                   </div>
                 )}
               </div>
             ))}
             {errors.broadcastSchedule && <em>{errors.broadcastSchedule}</em>}
-            {canEdit && <button type="button" className="schedule-add" onClick={() => setSchedule([...schedule, { ...emptyRow }])}>+ Yayın satırı ekle</button>}
+            {canEdit && <button type="button" className="schedule-add" onClick={() => { const row = { ...emptyRow, rowId: nextRowId.current++ }; setSchedule((rows) => [...rows, row]); }}>+ Yayın satırı ekle</button>}
           </div>
         </section>
 
         {message && <div className={message.includes("edilemedi") || message.includes("okunamadı") ? "newsroom-message error" : "newsroom-message"}>{message}</div>}
-        {canEdit && <button className="settings-save" type="submit" disabled={saving}>{saving ? "Kaydediliyor…" : "Ayarları kaydet"}</button>}
+        {canEdit && <button className="settings-save" type="submit" disabled={saving || uploading}>{saving ? "Kaydediliyor…" : "Ayarları kaydet"}</button>}
         {!canEdit && <p className="settings-readonly">Bu ekranı yalnızca yönetici ve yayın yönetmeni değiştirebilir.</p>}
       </form>
 

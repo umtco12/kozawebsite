@@ -1725,3 +1725,11 @@ Her yeni işte aşağıdaki biçimi kullan:
 - Değişen ana dosyalar — `db/postgres-adapter.mjs`, `tests/postgres-reconnect.test.mjs`, `AGENTS.md`.
 - Doğrulama — Canlı sürümde sekiz regresyonun altısı başarısız oldu, düzeltmeyle sekizi geçti. İzole çalışma ağacında `npm test` 222 geçti, 0 başarısız, 0 atlandı. Bağımsız `npm run build` ve `npx tsc --noEmit` başarılı. `npm run lint` 0 hata ve 19 görsel uyarısı verdi. Radore’de uygulamadan ayrı salt okunur test oturumunun bağlantısı kapatıldı. Yeni adaptör ve gerçek pg-native sürücüsüyle sonraki SELECT başka bir PostgreSQL oturumunda başarıyla tamamlandı. İki uygulama sürecinin yenilenmesinden sonra beş rotada toplam 20/20 HTTP 200 alındı. Chromium’da ana sayfa, canlı yayın ve son dakika başlıkları açıldı.
 - Yayın kapsamı — Kullanıcının isteğiyle PostgreSQL bağlantı düzeltmesi ve ilgili sekiz regresyon testi Radore dağıtımına alındı.
+
+### 2026-12-02 — Yönetim panelinden program fotoğrafı yükleme
+
+- İstek — Yalnızca program fotoğrafını bilgisayardan yükleme özelliğini Radore canlı yayınına almak. Masaüstü yayın akışı tasarımı ayrı bir yerel önizlemede kalıyor.
+- Yapılanlar — Site Ayarları altındaki yayın akışı satırlarına “Bilgisayardan yükle” eklendi. Yetkili kullanıcı yerel fotoğrafını mevcut medya servisine yükleyip programda önizleyebiliyor ve ayarları kaydedebiliyor. Satırın yükleme sırasında yer değiştirmesi veya silinmesi ele alındı.
+- Değişen ana dosyalar — `app/admin/site-settings.tsx`, `app/admin/schedule-photo-upload.css`, `tests/schedule-photo-upload.test.mjs`, `AGENTS.md`.
+- Doğrulama — Canlıdaki sürümden oluşturulan ayrı çalışma ağacında `npm test` 227 geçti, 0 başarısız, 0 atlandı. `npm run build`, `npx --no-install tsc --noEmit` ve `git diff --cached --check` başarılı. `npm run lint` 0 hata ve 19 mevcut görsel uyarısı verdi. Bu sürümle yerel Chromium’da 1440, 900 ve 390 px görünümde dosya seçimi, yükleme ve kaydetme, kütüphaneden seçim, geçersiz dosya ve ağ hatası denendi. Kaydedilen görsel canlı yayın sayfasında açıldı, yatay taşma ve JavaScript hatası görülmedi.
+- Yayın kapsamı — Ziyaretçi bileşenleri, ortak stil dosyası ve medya/veritabanı yapılandırması başlangıçtaki canlı sürümle birebir aynı.
