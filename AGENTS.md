@@ -1733,3 +1733,11 @@ Her yeni işte aşağıdaki biçimi kullan:
 - Değişen ana dosyalar — `app/admin/site-settings.tsx`, `app/admin/schedule-photo-upload.css`, `tests/schedule-photo-upload.test.mjs`, `AGENTS.md`.
 - Doğrulama — Canlıdaki sürümden oluşturulan ayrı çalışma ağacında `npm test` 227 geçti, 0 başarısız, 0 atlandı. `npm run build`, `npx --no-install tsc --noEmit` ve `git diff --cached --check` başarılı. `npm run lint` 0 hata ve 19 mevcut görsel uyarısı verdi. Bu sürümle yerel Chromium’da 1440, 900 ve 390 px görünümde dosya seçimi, yükleme ve kaydetme, kütüphaneden seçim, geçersiz dosya ve ağ hatası denendi. Kaydedilen görsel canlı yayın sayfasında açıldı, yatay taşma ve JavaScript hatası görülmedi.
 - Yayın kapsamı — Ziyaretçi bileşenleri, ortak stil dosyası ve medya/veritabanı yapılandırması başlangıçtaki canlı sürümle birebir aynı.
+
+### 2026-12-03 — Son Dakika bandı ve kompakt kategori başlıkları için üretim sürümü
+
+- İstek: Yerelde onaylanan bant ve başlık düzenini canlıya almak, örnek haberi yerelde tutmak.
+- Yapılanlar: Kırmızı etiket Son Dakika akışını, haber başlığı ilgili haberi açar. Fareyle üzerine gelindiğinde yalnız başlığın altı çizilir. Son Dakika ve kategori sayfaları ortak ince başlığı kullanır. Sürüm güncel üretim dalından hazırlandı.
+- Değişen ana dosyalar: `app/breaking-ticker.tsx`, `app/globals.css`, `tests/rendered-html.test.mjs`, `AGENTS.md`.
+- Doğrulama: Üretim sürümünde `npm test` ile 228 test geçti, 0 başarısız, 0 atlandı. Bağımsız `npm run build` ve TypeScript kontrolü geçti. Lint 0 hata ve 19 uyarı, üretim bağımlılık denetimi 0 açık bildirdi. Derlenmiş sürümün yerel tarayıcı kontrolünde 1440, 768 ve 390 px genişlikte bağlantı odağı, Enter ile geçiş ve fare alt çizgileri doğrulandı. Örnek haberin adresi dağıtım öncesinde yerelde 200, canlıda 404 döndürdü.
+- Kalan karar veya risk: Bu sürüm içerik kaydı, veri aktarımı veya veritabanı geçişi içermiyor.

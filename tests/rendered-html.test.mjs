@@ -3899,17 +3899,18 @@ test("yönetimde başlık ve spot düz metin kutusu, zengin editör yalnız habe
   }
 });
 
-test("son dakika şeridinin ve manşet görselinin tamamı habere götürür", async () => {
+test("son dakika etiketi akışı, şerit başlığı ve manşet görseli ilgili haberi açar", async () => {
   const home = await html("/");
 
-  /* Şeridin tamamı tek bir bağlantıdır; "Habere git" yalnız görsel bir işarettir. */
-  const serit = home.match(/<section class="breaking"[\s\S]*?<\/section>/)?.[0] ?? "";
-  assert.ok(serit, "Son dakika şeridi ana sayfada bulunmalı");
-  const seritHedefi = serit.match(/<a class="wrap breaking-inner" href="(\/haber\/[^"]+)"/)?.[1] ?? "";
-  assert.ok(seritHedefi, "Şeridin tamamı habere giden tek bir bağlantı olmalı");
-  assert.match(serit, /<p>[^<]+<\/p>/, "Şerit başlığı bağlantının içinde kalmalı");
-  assert.equal((serit.match(/<a\b/g) ?? []).length, 1, "Şeritte tek bağlantı bulunmalı");
-  assert.match(serit, /<b class="breaking-go">Habere git/, "Habere git yazısı artık ayrı bir bağlantı olmamalı");
+  const { JSDOM } = await import("jsdom");
+  const ticker = new JSDOM(home).window.document.querySelector("#sondakika");
+  const links = ticker.querySelectorAll("a");
+  assert.equal(links.length, 2, "Etiket ve haber ayrı bağlantılar olmalı");
+  assert.equal(links[0].textContent.trim(), "SON DAKİKA");
+  assert.equal(links[0].getAttribute("href"), "/son-dakika");
+  assert.match(links[1].getAttribute("href"), /^\/haber\/[^/]+$/);
+  assert.ok(links[1].querySelector("p").textContent.trim());
+  assert.match(links[1].textContent, /Habere git/);
 
   /* Manşette görselin üstündeki katman başlıkla aynı habere gider. */
   const katmanHedefi = home.match(/<a class="lead-hit" href="([^"]+)"/)?.[1] ?? "";
@@ -3920,6 +3921,8 @@ test("son dakika şeridinin ve manşet görselinin tamamı habere götürür", a
     "Katman klavye ve ekran okuyucu için yinelenen bir bağlantı üretmemeli");
 
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /\.breaking-label:hover[^{]*\{[^}]*text-decoration:\s*underline/, "Kırmızı etiketin üzerine gelince alt çizgi çıkmamalı");
+  assert.match(css, /\.breaking-story:hover p\{[^}]*text-decoration:\s*underline/, "Haber başlığının alt çizgisi korunmalı");
   const katmanZ = Number(css.match(/\.home \.lead-hit\{[^}]*z-index:(\d+)/)?.[1] ?? 0);
   const yaziZ = Number(css.match(/\.home \.lead-copy\{z-index:(\d+)/)?.[1] ?? 0);
   const kumandaZ = Number(css.match(/\.slider-dock\{[^}]*z-index:(\d+)/)?.[1] ?? 0);
@@ -3928,7 +3931,28 @@ test("son dakika şeridinin ve manşet görselinin tamamı habere götürür", a
   assert.ok(yaziZ > katmanZ, "Manşet yazısı katmanın üstünde kalmalı");
   assert.match(css, /\.home \.lead-copy\{pointer-events:none\}/, "Yazı bloğu görselin tıklamasını yutmamalı");
   assert.match(css, /\.home \.lead-copy h1 a\{pointer-events:auto\}/, "Başlık bağlantısı tıklanabilir kalmalı");
-  assert.match(css, /\.breaking-inner\{cursor:pointer\}/, "Şerit tıklanabilir olduğunu imleçle göstermeli");
+});
+
+test("kategori ve son dakika başlıkları aynı ince düzeni, açıklamayı ve haber sayısını korur", async () => {
+  const { JSDOM } = await import("jsdom");
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  for (const [path, title] of [
+    ["/kategori/ekonomi", "Ekonomi"], ["/kategori/dunya", "Dünya"],
+    ["/kategori/yasam", "Yaşam"], ["/son-dakika", "Son Dakika"],
+  ]) {
+    const { window } = new JSDOM(await html(path), { url: baseUrl + path });
+    const style = window.document.createElement("style");
+    style.textContent = css;
+    window.document.head.append(style);
+    const hero = window.document.querySelector(".section-hero");
+    assert.equal(hero.querySelector("h1").textContent, title);
+    assert.match(hero.querySelector("small").textContent, /\d+.*haber/);
+    assert.ok(hero.querySelector("p").textContent.trim());
+    const computed = window.getComputedStyle(hero);
+    assert.ok(parseFloat(computed.paddingTop) <= 10, title + " üst boşluğu");
+    assert.ok(parseFloat(computed.paddingBottom) <= 10, title + " alt boşluğu");
+    window.close();
+  }
 });
 
 test("YouTube akışı yalnız Koza TV'nin en yeni dört benzersiz videosunu güvenli adreslerle seçer", async () => {
@@ -4198,7 +4222,7 @@ test("üst son dakika şeridi yalnız işaretli yayındaki beş haberi döndür�
   const ticker = home.match(/<section class="breaking"[\s\S]*?<\/section>/)?.[0] ?? "";
   assert.match(ticker, /data-active-id="[^"]+"/);
   assert.match(ticker, /href="\/haber\/ust-serit-6"/);
-  assert.equal((ticker.match(/<a\b/g) ?? []).length, 1, "Görünen şeridin tamamı tek haber bağlantısı olmalı");
+  assert.match(ticker, /href="\/son-dakika"/);
 
   db.prepare("UPDATE articles SET is_breaking=0 WHERE slug='ust-serit-6'").run();
   const withoutFlag = await read();
@@ -4226,7 +4250,7 @@ test("üst son dakika şeridi yalnız işaretli yayındaki beş haberi döndür�
   assert.match(component, /onMouseEnter|onFocusCapture/);
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /@keyframes breaking-ticker-in/);
-  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.breaking-inner\{animation:none!important\}\}/);
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.breaking-story p\{animation:none!important\}\}/);
 });
 
 test("son dakika görsel yazısı yayın saatinden dört saat sonra otomatik kalkar", async (t) => {

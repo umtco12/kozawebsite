@@ -72,12 +72,14 @@ export function BreakingTicker({ initialItems }: { initialItems: BreakingItem[] 
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInteracting(false);
       }}
     >
-      <a className="wrap breaking-inner" href={`/haber/${active.slug}`} key={active.id}>
-        <strong><i /> SON DAKİKA</strong>
-        <time dateTime={active.publishedAt ? new Date(active.publishedAt).toISOString() : undefined}>{clock(active.publishedAt)}</time>
-        <p>{displayTitle(active.title)}</p>
-        <b className="breaking-go">Habere git <span aria-hidden="true">→</span></b>
-      </a>
+      <div className="wrap breaking-inner">
+        <a className="breaking-label" href="/son-dakika"><i aria-hidden="true" /> SON DAKİKA</a>
+        <a className="breaking-story" href={`/haber/${active.slug}`}>
+          <time dateTime={active.publishedAt ? new Date(active.publishedAt).toISOString() : undefined}>{clock(active.publishedAt)}</time>
+          <p key={active.id}>{displayTitle(active.title)}</p>
+          <b className="breaking-go">Habere git <span aria-hidden="true">→</span></b>
+        </a>
+      </div>
     </section>
   );
 }
