@@ -145,6 +145,12 @@ export function SiteSettingsPanel({ canEdit }: { canEdit: boolean }) {
                 )
               ))}
             </div>
+            {group.id === "google" && (
+              <p className="settings-readonly">
+                AdSense yayıncı kimliği <strong>{values.googleAdSenseId || "tanımlanmamış"}</strong>.
+                {" "}Yönetici, menüdeki <strong>Google AdSense</strong> bölümünden kodu değiştirebilir.
+              </p>
+            )}
           </section>
         ))}
 
@@ -212,7 +218,7 @@ export function SiteSettingsPanel({ canEdit }: { canEdit: boolean }) {
           <li><b>Yedek yayın adresi</b> → ana kaynak açılmazsa devreye girer.</li>
           <li><b>Sosyal hesaplar</b> → üst bant ve alt bölüm simgeleri. Boş hesap bağlantı olarak gösterilmez.</li>
           <li><b>Künye alanları</b> → <code>/kurumsal/kunye</code> ve <code>/kurumsal/iletisim</code>.</li>
-          <li><b>Google ve ölçüm</b> → Search Console sahiplik etiketi, GTM/Analytics ve AdSense bağlantısı. Kodlar ziyaretçi izniyle çalışır; yönetim paneli ölçülmez. AdSense reklam yayını için Google’ın site incelemesi gerekir.</li>
+          <li><b>Google ve ölçüm</b> → Search Console sahiplik etiketi ve GTM/Analytics bağlantısı.</li>
           <li><b>Piyasa göstergesi</b> → BIST 100, gram altın, Dolar ve Euro değişimleri otomatik okunur; ana akış kesilirse TCMB döviz verisi güvenli yedektir.</li>
           <li><b>Yayın akışı</b> → Site başlığındaki sunucu fotoğraflı şerit ve <code>/canli</code> sayfasındaki program listesi. Şeritte o an yayında olan program işaretlenir; hafta içi seçilen programlar hafta sonu gösterilmez.</li>
         </ul>

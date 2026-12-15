@@ -1,3 +1,4 @@
+export const photoSourceLimit = 160;
 export const articleStatuses = ["draft", "review", "scheduled", "published"];
 export const headlinePositions = ["left-top", "left-bottom", "right-top", "right-bottom"];
 export const homepagePlacements = ["latest", "slider", "side", "below"];
@@ -53,6 +54,13 @@ export function validateArticleInput(payload) {
   if (String(payload.body ?? "").trim().length < 1) errors.body = "Haber metni en az 1 karakter olmalı";
   if (!String(payload.category ?? "").trim()) errors.category = "Kategori seçilmeli";
   if (!String(payload.heroImage ?? "").trim()) errors.heroImage = "Kapak fotoğrafı seçmeden haber kaydedilemez";
+  if (payload.photoSource != null) {
+    if (typeof payload.photoSource !== "string" || /[<>\p{Cc}]/u.test(payload.photoSource)) {
+      errors.photoSource = "Fotoğraf kaynağını tek satır düz metin olarak girin.";
+    } else if (payload.photoSource.trim().length > photoSourceLimit) {
+      errors.photoSource = `Fotoğraf kaynağı en fazla ${photoSourceLimit} karakter olmalı.`;
+    }
+  }
   if (payload.author != null && typeof payload.author !== "string") errors.author = "Yazar / servis metin olmalı";
   if (!articleStatuses.includes(payload.status)) errors.status = "Geçerli bir yayın durumu seçilmeli";
   if (payload.homepagePlacement != null && !homepagePlacements.includes(payload.homepagePlacement)) errors.homepagePlacement = "Geçerli bir ana sayfa konumu seçilmeli";

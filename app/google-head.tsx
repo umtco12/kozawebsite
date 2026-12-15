@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from 'next/navigation';
+import { adSenseScriptUrl } from '../db/google-model.mjs';
 import { isGoogleVisitorHost, isGoogleVisitorPath } from './google-consent.mjs';
 
 type Props = {
@@ -18,7 +19,7 @@ export function GoogleAdSenseHead({ config, hostname, bootstrap }: Props) {
     {enabled && <>
       <script id="koza-google-bootstrap" dangerouslySetInnerHTML={{ __html: bootstrap }} />
       {/* Sunucuda izin sırası korunur; tarayıcıda React mevcut src'yi tekilleştirir. */}
-      <script id="koza-adsense" async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${config.publisherId}`} crossOrigin="anonymous" onLoad={typeof window === 'undefined' ? () => undefined : undefined} />
+      <script id="koza-adsense" async src={adSenseScriptUrl(config.publisherId)} crossOrigin="anonymous" onLoad={typeof window === 'undefined' ? () => undefined : undefined} />
     </>}
   </>;
 }

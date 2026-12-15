@@ -178,6 +178,67 @@ test('AdSense doğrulama kodu Google tarayıcısına ilk HTML head içinde tek k
   assert.doesNotMatch(disabled, /<script[^>]+src="https:\/\/pagead2\.googlesyndication\.com/);
 });
 
+test('AdSense paneli yalnız yöneticiye açıktır ve tek kayıtla script, meta ve ads.txt güncellenir', async (t) => {
+  const load = async () => (await (await request('/api/settings')).json()).settings;
+  const { settings: original, fields } = await (await request('/api/settings')).json();
+  assert.ok(!fields.some(field => field.key.startsWith('googleAdSense')), 'Genel form AdSense ayarlarını yeniden göndermemeli');
+  const patch = (values, cookie = adminCookie) => anonymousRequest('/api/settings', {
+    method: 'PATCH', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(values),
+  });
+  t.after(async () => {
+    await patch({ googleAdSenseId: original.googleAdSenseId, googleAdSenseEnabled: original.googleAdSenseEnabled });
+  });
+  const publisher = 'ca-pub-1234567890123456';
+  const source = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + publisher;
+  const code = '<script async src="' + source + '" crossorigin="anonymous"></script>';
+  const expectedAdSense = { googleAdSenseId: original.googleAdSenseId, googleAdSenseEnabled: original.googleAdSenseEnabled };
+  const change = { googleAdSenseId: code, googleAdSenseEnabled: true, expectedAdSense };
+  const head = async () => {
+    const page = await anonymousRequest('/', { headers: { 'x-forwarded-host': 'www.kozatv.com.tr' } });
+    return (await page.text()).match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? '';
+  };
+  assert.match(await (await request('/admin')).text(), /Google AdSense/);
+  assert.equal((await patch(change, '')).status, 401);
+  for (const role of ['publisher', 'editor', 'reporter', 'viewer']) {
+    const { cookie } = await createRoleSession(role, 'AdSense' + role);
+    const panel = await anonymousRequest('/admin', { headers: { cookie } });
+    assert.doesNotMatch(await panel.text(), /Google AdSense/);
+    assert.equal((await patch(change, cookie)).status, 403, role);
+    assert.equal((await patch({ googleAdSenseId: publisher }, cookie)).status, 403, role);
+    assert.equal((await patch({ googleAdSenseEnabled: false }, cookie)).status, 403, role);
+    if (role === 'publisher') assert.equal((await patch({ siteMotto: original.siteMotto }, cookie)).status, 200);
+  }
+  assert.equal((await patch({ googleAdSenseId: code + '<script></script>', googleAdSenseEnabled: false })).status, 400);
+  assert.deepEqual(await load(), original);
+  const saved = await patch(change);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await load(), { ...original, googleAdSenseId: publisher, googleAdSenseEnabled: '1' });
+  const enabled = await head();
+  assert.equal(enabled.split('src="' + source + '"').length - 1, 1);
+  assert.ok(enabled.includes('name="google-adsense-account" content="' + publisher + '"'));
+  assert.ok(!enabled.includes(original.googleAdSenseId));
+  const ads = 'google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n';
+  const published = await anonymousRequest('/ads.txt');
+  assert.equal(await published.text(), ads);
+  assert.match(published.headers.get('cache-control') ?? '', /\bno-(?:cache|store)\b/, 'Tarayıcı eski yayıncıyı yeniden göstermemeli');
+  assert.equal((await patch({ googleAdSenseEnabled: false })).status, 200);
+  const stale = await patch({
+    googleAdSenseId: original.googleAdSenseId, googleAdSenseEnabled: true,
+    expectedAdSense: { googleAdSenseId: publisher, googleAdSenseEnabled: '1' },
+  });
+  assert.equal(stale.status, 409, 'Eski ekran kodu yeniden etkinleştirmemeli veya yayıncıyı değiştirmemeli');
+  const disabled = await head();
+  assert.ok(!disabled.includes(source));
+  assert.ok(disabled.includes('name="google-adsense-account" content="' + publisher + '"'));
+  assert.equal(await (await anonymousRequest('/ads.txt')).text(), ads);
+  assert.equal((await patch({ googleAdSenseId: '', googleAdSenseEnabled: false })).status, 200);
+  assert.doesNotMatch(await head(), /google-adsense-account/);
+  const removed = await anonymousRequest('/ads.txt');
+  assert.equal(removed.status, 404);
+  assert.match(removed.headers.get('cache-control') ?? '', /\bno-(?:cache|store)\b/, 'Hesap yeniden eklendiğinde eski 404 yanıtı kullanılmamalı');
+  assert.equal((await patch({ googleAdSenseEnabled: true })).status, 400);
+});
+
 async function createRoleSession(role, label) {
   const email = `${label}-${process.pid}@koza.test`;
   const temporaryPassword = `Koza!${label}2026Temp`;
@@ -1495,6 +1556,88 @@ test("ajans haberi yalnız kendi kaynağına ait bilgilendirme ve kayıt kimliğ
   assert.match(body, /Koza Test Ajansı tarafından servis edilmiş/);
   const normal = primaryArticleHtml(await html("/haber/turkiyenin-gundemi-koza-tv-haber-merkezinde"));
   assert.doesNotMatch(normal, /Ajans kayıt no:/, "Koza TV'nin kendi haberinde blanket ajans metni gösterilmemeli");
+});
+
+test("kapak fotoğrafının kaynağı haber ve ajans kaynaklarından bağımsız yayımlanır", async (t) => {
+  const { JSDOM } = await import("jsdom");
+  const db = new Database(process.env.KOZA_DB_PATH);
+  const ids = [];
+  t.after(() => {
+    for (const id of ids) db.prepare("DELETE FROM articles WHERE id=?").run(id);
+    db.close();
+  });
+  const input = {
+    title: "Kütüphane sergisinin ilk gününden kareler", category: "Fotoğraf kaynağı testi",
+    spot: "Kütüphanedeki serginin açılışına okurlar yoğun ilgi gösterdi.", body: "Sergi bir hafta açık kalacak.",
+    status: "published", heroImage: "/news/studio.jpg", imageAlt: "Serginin açılışı", sourceName: "HABER MERKEZİ",
+    agencyCredit: "Ajans telif kaydı", publishedAt: Date.now() - 60000,
+  };
+  const send = data => ({ method: data.id ? "PATCH" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+  async function save(data) {
+    const response = await request("/api/articles", send(data));
+    assert.equal(response.status, data.id ? 200 : 201);
+    const { article } = await response.json();
+    if (!data.id) ids.push(article.id);
+    return article;
+  }
+  const page = async article => new JSDOM(await html("/haber/" + article.slug)).window.document;
+  const first = await save(input);
+  assert.equal((await page(first)).querySelector(".article-figure figcaption"), null);
+  const saved = await save({ ...first, photoSource: "  Anadolu Ajansı (AA)  " });
+  assert.equal(saved.photoSource, "Anadolu Ajansı (AA)");
+  assert.equal(db.prepare("SELECT photo_source FROM articles WHERE id=?").get(saved.id).photo_source, saved.photoSource);
+  const detail = await page(saved);
+  assert.equal(detail.querySelector(".article-figure > div + figcaption").textContent, "Fotoğraf: Anadolu Ajansı (AA)");
+  assert.equal(detail.querySelector(".article-figure img").alt, input.imageAlt);
+  assert.equal(detail.querySelector(".source-box strong").textContent, input.sourceName);
+  assert.equal(saved.agencyCredit, input.agencyCredit);
+  const next = await save({ ...input, title: "Kitap sergisinden yeni fotoğraflar", publishedAt: Date.now(), photoSource: "Ayşe & Ali", sourceName: "" });
+  const feed = await page(next);
+  assert.equal(feed.querySelector(".article-figure figcaption").textContent, "Fotoğraf: Ayşe & Ali");
+  assert.equal(feed.querySelector(".article-body .source-box"), null);
+  assert.equal(feed.querySelector(".continuous-article > figure figcaption").textContent, "Fotoğraf: Anadolu Ajansı (AA)");
+  const { photoSource, ...legacy } = saved;
+  const kept = await save(legacy);
+  assert.equal(kept.photoSource, photoSource);
+  const cleared = await save({ ...kept, photoSource: "   " });
+  assert.equal(cleared.photoSource, "");
+  assert.equal((await page(cleared)).querySelector(".article-figure figcaption"), null);
+  assert.equal(cleared.sourceName, input.sourceName);
+  const { photoSource: previous, ...withoutSource } = next;
+  assert.equal(previous, "Ayşe & Ali");
+  assert.equal((await save({ ...withoutSource, heroImage: "/news/gundem.jpg" })).photoSource, "");
+});
+
+test("fotoğraf kaynağında metin sınırı, geçersiz giriş ve yazma yetkisi korunur", async () => {
+  const input = {
+    title: "Fotoğraf kaynağında doğrulama kontrolü", category: "Gündem", body: "Test içeriği",
+    spot: "Fotoğraf kaynağı alanının sınır ve yetki kontrolleri.", heroImage: "/news/studio.jpg", status: "draft",
+    photoSource: "Ş".repeat(160),
+  };
+  assert.ok(validateArticleInput(input).valid);
+  const send = data => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+  for (const photoSource of ["a".repeat(161), ["AA"], "<script>1</script>", "AA\nDHA"]) {
+    const response = await request("/api/articles", send({ ...input, photoSource }));
+    assert.equal(response.status, 400);
+    assert.ok((await response.json()).fields.photoSource);
+  }
+  assert.equal((await anonymousRequest("/api/articles", send(input))).status, 401);
+  const { cookie } = await createRoleSession("viewer", "FotoKaynak");
+  assert.equal((await anonymousRequest("/api/articles", { ...send(input), headers: { ...send(input).headers, cookie } })).status, 403);
+});
+
+test("fotoğraf kaynağı iki editörde kapak alanında düzenlenir ve okunaklı önizlenir", async () => {
+  const read = file => readFile(new URL(file, projectRoot), "utf8");
+  for (const path of ["app/admin/panel.tsx", "app/admin/workflow-studio.tsx"]) {
+    const source = await read(path);
+    assert.match(source, /<PhotoSourceField value=\{(?:form|selected)\.photoSource\}/);
+    assert.match(source, /<PhotoCredit source=\{(?:form|selected)\.photoSource\}/);
+    assert.ok(source.indexOf("<PhotoSourceField ") < source.search(/value=\{(?:form|selected)\.sourceName\}/));
+  }
+  const css = await read("app/globals.css");
+  assert.doesNotMatch(css, /\.article-container>figure figcaption\{[^}]*font-size:8px/);
+  assert.match(css, /\.photo-credit\{[^}]*font:400 8px\/1\.45[^}]*overflow-wrap:anywhere/);
+  assert.match(await read("db/postgres-schema.sql"), /photo_source TEXT NOT NULL DEFAULT ''/);
 });
 
 test("ajans kimliği, kredi ve kaynak bağlantısı haber bazında isteğe bağlı düzenlenir", async () => {
@@ -2983,6 +3126,33 @@ test("Koza TV künyesi resmî başlıklarla panelden yönetilir ve sonra dolduru
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /\.imprint-contact dl>div\{[^}]*grid-template-columns:minmax\(210px,\.72fr\) minmax\(0,1\.28fr\)/, "Masaüstünde künye başlık ve değerleri dengeli iki sütunda olmalı");
   assert.match(css, /@media\(max-width:640px\)\{[\s\S]*?\.imprint-contact dl>div\{grid-template-columns:1fr/, "Mobilde künye tek sütuna inmeli");
+});
+
+test("hukuk danışmanı adı ve e-postası yalnızca künyede aynı satırda gösterilir", async (t) => {
+  const { settings, fields } = await (await request("/api/settings")).json();
+  const patch = (values) => ({ method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(values) });
+  const save = (values) => request("/api/settings", patch(values));
+  assert.equal(fields.find(field => field.key === "legalAdvisor")?.group, "kunye");
+  assert.equal(fields.find(field => field.key === "legalAdvisorEmail")?.type, "email");
+  t.after(() => save({ legalAdvisor: settings.legalAdvisor, legalAdvisorEmail: settings.legalAdvisorEmail }));
+
+  const both = { legalAdvisor: "  Av. Örnek Danışman  ", legalAdvisorEmail: "Hukuk@example.org" };
+  assert.equal((await anonymousRequest("/api/settings", patch(both))).status, 401);
+  assert.equal((await save(both)).status, 200);
+  const invalid = await save({ legalAdvisor: "A".repeat(121), legalAdvisorEmail: "hatalı" });
+  assert.equal(invalid.status, 400);
+  const errors = (await invalid.json()).fields;
+  assert.ok(errors.legalAdvisor && errors.legalAdvisorEmail);
+  const imprint = await html("/kurumsal/kunye");
+  assert.match(imprint, /<dt>Hukuk Danışmanı<\/dt><dd>Av\. Örnek Danışman<br\s*\/?><a href="mailto:hukuk@example\.org">hukuk@example\.org<\/a><\/dd>/);
+  assert.doesNotMatch(await html("/kurumsal/iletisim"), /Örnek Danışman|hukuk@example\.org/);
+
+  assert.equal((await save({ legalAdvisorEmail: "" })).status, 200);
+  assert.match(await html("/kurumsal/kunye"), /<dt>Hukuk Danışmanı<\/dt><dd>Av\. Örnek Danışman<\/dd>/);
+  assert.equal((await save({ legalAdvisor: " ", legalAdvisorEmail: "hukuk@example.org" })).status, 200);
+  assert.match(await html("/kurumsal/kunye"), /<dt>Hukuk Danışmanı<\/dt><dd><a href="mailto:hukuk@example\.org">/);
+  assert.equal((await save({ legalAdvisorEmail: " " })).status, 200);
+  assert.doesNotMatch(await html("/kurumsal/kunye"), /<dt>Hukuk Danışmanı<\/dt>/);
 });
 
 test("eski adresler panelden eşlenir ve ziyaretçiyi kalıcı olarak yeni adrese gönderir", async () => {

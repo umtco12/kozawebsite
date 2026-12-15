@@ -32,7 +32,7 @@ export type CorporatePage = {
   kicker: string;
   description: string;
   sections: { heading: string; paragraphs: string[]; items?: string[] }[];
-  facts?: { label: string; value: string }[];
+  facts?: { label: string; value?: string; email?: string }[];
   contact?: { label: string; value: string }[];
 };
 
@@ -94,10 +94,13 @@ export function corporatePages(settings: Settings): CorporatePage[] {
         { label: "KOZATV.COM.TR Genel Yayın Yönetmeni", value: settings.newsDirector ?? "" },
         { label: "Yayıncı", value: settings.legalName ?? "" },
         { label: "Sorumlu Yazı İşleri Müdürü", value: settings.responsibleManager ?? "" },
+        ...(settings.legalAdvisor || settings.legalAdvisorEmail
+          ? [{ label: "Hukuk Danışmanı", value: settings.legalAdvisor, email: settings.legalAdvisorEmail }]
+          : []),
         { label: "Yönetim yeri", value: settings.address ?? "" },
         { label: "İletişim telefonu", value: settings.phone ?? "" },
-        { label: "Kurumsal e-posta", value: settings.contactEmail ?? "" },
-        { label: "Koza TV kayıtlı KEP adresi", value: settings.kepAddress ?? "" },
+        { label: "Kurumsal e-posta", email: settings.contactEmail },
+        { label: "Koza TV kayıtlı KEP adresi", email: settings.kepAddress },
         { label: "Ulusal Elektronik Tebligat Sistemi", value: settings.uetsAddress ?? "" },
         { label: "Yer sağlayıcı ticaret unvanı ve adresi", value: settings.hostingProviderInfo ?? "" },
       ],

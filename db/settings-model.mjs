@@ -1,7 +1,7 @@
 /* Site ayarlarının tek kaynağı. Alan tanımı, doğrulama ve varsayılanlar burada durur;
    yönetim paneli formu da ziyaretçi sitesi de aynı tanımı kullanır. */
 
-import { googleDefaults, googlePatterns } from './google-model.mjs';
+import { adSenseInputError, googleDefaults, googlePatterns, parseAdSensePublisher } from './google-model.mjs';
 export const settingGroups = [
   { id: "yayin", label: "Yayın ve canlı akış", description: "Canlı yayın kaynağı, yedek kaynak ve yayın bilgileri." },
   { id: "sosyal", label: "Sosyal medya hesapları", description: "Boş bırakılan hesap sitede bağlantı olarak gösterilmez." },
@@ -46,6 +46,8 @@ export const settingFields = [
   { key: "newsDirector", group: "kunye", type: "text", label: "KOZATV.COM.TR Genel Yayın Yönetmeni", maxLength: 120, default: officialImprintSettings.newsDirector },
   { key: "legalName", group: "kunye", type: "text", label: "Yayıncı", maxLength: 200, default: officialImprintSettings.legalName },
   { key: "responsibleManager", group: "kunye", type: "text", label: "Sorumlu Yazı İşleri Müdürü", maxLength: 120, default: officialImprintSettings.responsibleManager },
+  { key: "legalAdvisor", group: "kunye", type: "text", label: "Hukuk Danışmanı", maxLength: 120, default: "" },
+  { key: "legalAdvisorEmail", group: "kunye", type: "email", label: "Hukuk danışmanının e-posta adresi", maxLength: 160, default: "" },
   { key: "address", group: "kunye", type: "textarea", label: "Yönetim yeri", maxLength: 300, default: officialImprintSettings.address },
   { key: "phone", group: "kunye", type: "text", label: "İletişim telefonu", maxLength: 40, default: officialImprintSettings.phone },
   { key: "contactEmail", group: "kunye", type: "email", label: "Kurumsal e-posta", placeholder: "info@koza.tv.tr", default: officialImprintSettings.contactEmail },
@@ -57,7 +59,7 @@ export const settingFields = [
   { key: 'googleTagManagerId', group: 'google', type: 'text', label: 'Google Tag Manager kimliği', hint: 'Çerezsiz ölçüm modunda yüklenir; izin sinyallerini Google yönetir. Boş bırakılırsa kapanır.', maxLength: 24, default: googleDefaults.googleTagManagerId },
   { key: 'googleAnalyticsId', group: 'google', type: 'text', label: 'Google Analytics ölçüm kimliği', hint: 'GTM içindeki Google etiketiyle aynı olmalıdır. Etiket GTM üzerinden yayımlanır.', maxLength: 22, default: googleDefaults.googleAnalyticsId },
   { key: 'googleSearchConsoleToken', group: 'google', type: 'text', label: 'Search Console HTML doğrulama kodu', hint: 'Yalnız meta etiketinin content değeri. Doğrulama sonrasında da korunmalıdır.', maxLength: 200, default: googleDefaults.googleSearchConsoleToken },
-  { key: 'googleAdSenseId', group: 'google', type: 'text', label: 'AdSense yayıncı kimliği', hint: 'Sahiplik meta etiketi ve /ads.txt otomatik oluşturulur.', maxLength: 23, default: googleDefaults.googleAdSenseId },
+  { key: 'googleAdSenseId', group: 'google', type: 'textarea', label: 'AdSense kodu veya yayıncı kimliği', maxLength: 1024, default: googleDefaults.googleAdSenseId },
   { key: 'googleAdSenseEnabled', group: 'google', type: 'bool', label: 'AdSense reklam kodunu etkinleştir', hint: 'Google Privacy & messaging rıza mesajı yayımlandıktan sonra açılır. Google site incelemesi ayrıca tamamlanmalıdır.', default: googleDefaults.googleAdSenseEnabled },
 ];
 
@@ -138,6 +140,7 @@ export function normalizeSchedule(input) {
 
 /* Gelen yükü alan tanımına göre doğrular. Yalnızca gönderilen alanlar değerlendirilir. */
 export function validateSettings(payload) {
+  /** @type {Record<string, string>} */
   const values = {};
   const errors = {};
   const input = payload && typeof payload === "object" ? payload : {};
@@ -145,6 +148,16 @@ export function validateSettings(payload) {
   for (const field of settingFields) {
     if (!(field.key in input)) continue;
     const raw = input[field.key];
+    if (field.key === 'googleAdSenseId') {
+      const publisher = parseAdSensePublisher(raw);
+      if (publisher === null) errors.googleAdSenseId = adSenseInputError;
+      else values.googleAdSenseId = publisher;
+      continue;
+    }
+    if (field.key === 'googleAdSenseEnabled' && ![true, false, 0, 1, '0', '1'].includes(raw)) {
+      errors.googleAdSenseEnabled = 'AdSense için açık veya kapalı durumunu seçin.';
+      continue;
+    }
     if (googlePatterns[field.key]) {
       const value = String(raw ?? '').trim();
       if (value && !googlePatterns[field.key].test(value)) errors[field.key] = 'Google panelindeki geçerli kimlik veya doğrulama kodunu girin; HTML/script kabul edilmez.';
@@ -189,6 +202,9 @@ export function validateSettings(payload) {
     values[field.key] = value;
   }
 
+  if (values.googleAdSenseEnabled === '1' && values.googleAdSenseId === '') {
+    errors.googleAdSenseId = 'Reklam kodunu etkinleştirmek için bir yayıncı kimliği girin.';
+  }
   if ("broadcastSchedule" in input) {
     const schedule = normalizeSchedule(input.broadcastSchedule);
     if (!schedule.length) errors.broadcastSchedule = "En az bir geçerli yayın satırı gerekir (saat HH:MM ve program adı).";

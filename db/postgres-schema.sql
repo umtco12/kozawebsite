@@ -89,6 +89,7 @@ CREATE TABLE articles (
   status TEXT NOT NULL CHECK (status IN ('draft','review','scheduled','published')),
   hero_image TEXT NOT NULL DEFAULT '',
   image_alt TEXT NOT NULL DEFAULT '',
+  photo_source TEXT NOT NULL DEFAULT '',
   video_url TEXT NOT NULL DEFAULT '',
   author TEXT NOT NULL DEFAULT 'Koza TV Haber Merkezi',
   source_name TEXT NOT NULL DEFAULT 'Koza TV',

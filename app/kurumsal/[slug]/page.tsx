@@ -42,7 +42,18 @@ export default async function CorporatePageView({ params }: Props) {
           {page.facts && (
             <section className={page.slug === "kunye" ? "static-contact imprint-contact" : "static-contact"}>
               <h2>{page.slug === "kunye" ? "Koza TV Künye Bilgileri" : "Yayın kuruluşu bilgileri"}</h2>
-              <dl>{page.facts.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value.includes("@") ? <a href={`mailto:${row.value}`}>{row.value}</a> : row.label === "İletişim telefonu" ? <a href={`tel:${row.value.replace(/\D/g, "")}`}>{row.value}</a> : row.value}</dd></div>)}</dl>
+              <dl>
+                {page.facts.map(({ label, value, email }) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>
+                      {label === "İletişim telefonu" && value ? <a href={`tel:${value.replace(/\D/g, "")}`}>{value}</a> : value}
+                      {value && email && <br />}
+                      {email && <a href={`mailto:${email}`}>{email}</a>}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </section>
           )}
           {page.sections.map((section) => (

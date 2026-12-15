@@ -1,3 +1,5 @@
+import { adSenseScriptUrl } from '../db/google-model.mjs';
+
 export function isGoogleVisitorPath(path) { return !/^\/(admin|api|_next|media)(\/|$)/i.test(path); }
 export function isGoogleVisitorHost(host) { return /^(www\.)?kozatv\.com\.tr$/.test(host); }
 
@@ -50,6 +52,6 @@ export function startGoogleServices({ window, document, config }) {
   if (config.advertisingEnabled && config.publisherId) {
     window.adsbygoogle = window.adsbygoogle || [];
     window.adsbygoogle.requestNonPersonalizedAds = 1;
-    load('koza-adsense', `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${config.publisherId}`);
+    load('koza-adsense', adSenseScriptUrl(config.publisherId));
   }
 }

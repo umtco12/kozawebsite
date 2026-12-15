@@ -7,6 +7,8 @@ export function publishedContentHash(article) {
   const fields = [article.title, article.spot, body, article.category, article.author,
     article.heroImage, article.imageAlt, article.videoUrl, article.sourceName, article.sourceUrl,
     article.agencySourceId, article.agencyExternalId, article.agencyCredit, article.correctionNote];
+  // Keep stored hashes compatible for articles without a public photo credit.
+  if (article.photoSource) fields.push(article.photoSource);
   return createHash("sha256").update(JSON.stringify(fields.map(value => value ?? ""))).digest("hex");
 }
 
