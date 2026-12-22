@@ -1,6 +1,9 @@
 "use client";
 
 import { WorkflowStudio } from "./workflow-studio";
+import { settingGroups } from "../../db/settings-groups.mjs";
+import { ImprintEditor } from "./imprint-editor";
+import "./settings-menu.css";
 import { SiteSettingsPanel } from "./site-settings";
 import { RedirectManager } from "./redirects";
 import { AgencySources } from "./agency-sources";
@@ -80,6 +83,9 @@ export function AdminPanel({ currentUser }: { currentUser: AdminUser }) {
   const [archivePages, setArchivePages] = useState(1);
   const [archiveError, setArchiveError] = useState("");
   const [archiveRetry, setArchiveRetry] = useState(0);
+  const [settingsGroup, setSettingsGroup] = useState(settingGroups[0]);
+  const [settingsExpanded, setSettingsExpanded] = useState(false);
+  const [settingsDirty, setSettingsDirty] = useState(false);
   const [adDirty, setAdDirty] = useState(false);
   const [studioDirty, setStudioDirty] = useState(false);
   const [homepageDirty, setHomepageDirty] = useState(false);
@@ -169,10 +175,41 @@ export function AdminPanel({ currentUser }: { currentUser: AdminUser }) {
      kuralı `body` sütununu kullanır. */
   function setBodyHtml(html: string) { setForm((current) => ({ ...current, bodyHtml: html, body: htmlToPlainText(html) })); }
 
+  useEffect(() => {
+    if (!settingsDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [settingsDirty]);
+
+  function leaveSettings() {
+    if (settingsDirty && !window.confirm("Kaydedilmemiş ayarlar var. Değişikliklerden vazgeçilsin mi?")) return false;
+    setSettingsDirty(false);
+    return true;
+  }
+
+  function openSettingsGroup(group: typeof settingsGroup) {
+    if (group.id !== settingsGroup.id && !leaveSettings()) return;
+    setSettingsGroup(group);
+    window.scrollTo({ top: 0 });
+  }
+
+  function toggleSettings() {
+    if (!changeTab("settings")) return;
+    const expand = tab !== "settings" || !settingsExpanded;
+    setSettingsExpanded(expand);
+    if (expand) {
+      window.scrollTo({ top: 0 });
+      requestAnimationFrame(() => document.getElementById("settings-branches")?.scrollIntoView({ block: "nearest", inline: "start" }));
+    }
+  }
+
   function changeTab(next: Tab) {
+    if (tab === "settings" && next !== tab && !leaveSettings()) return false;
     if ((tab === "ads" || tab === "adsense") && next !== tab && adDirty && !window.confirm("Reklamda kaydedilmemiş değişiklikler var. Bu değişiklikleri silmek istiyor musunuz?")) return false;
     if (tab === "studio" && next !== "studio" && studioDirty && !window.confirm("Haberde kaydedilmemiş değişiklikler var. Bu değişikliklerden vazgeçilsin mi?")) return false;
     if (tab === "homepage" && next !== "homepage" && homepageDirty && !window.confirm("Ana sayfa düzeninde kaydedilmemiş değişiklikler var. Bu değişikliklerden vazgeçilsin mi?")) return false;
+    if (next !== "settings") setSettingsExpanded(false);
     setTab(next);
     return true;
   }
@@ -236,7 +273,7 @@ export function AdminPanel({ currentUser }: { currentUser: AdminUser }) {
     setMessage(changes.active === false ? "Kullanıcı pasife alındı ve oturumu kapatıldı." : changes.active === true ? "Kullanıcı yeniden aktif edildi." : "Kullanıcı rolü güncellendi."); await refresh();
   }
 
-  async function logout() { await fetch("/api/auth/logout", { method: "POST" }); window.location.assign("/admin/giris"); }
+  async function logout() { if (tab === "settings" && !leaveSettings()) return; await fetch("/api/auth/logout", { method: "POST" }); window.location.assign("/admin/giris"); }
 
   function changeAdminScale(step: -1 | 1) {
     setAdminScaleIndex((current) => {
@@ -258,17 +295,27 @@ export function AdminPanel({ currentUser }: { currentUser: AdminUser }) {
     ...(canManageOperations ? [{ id: "categories" as Tab, label: "Kategoriler", icon: "≡", count: categories.length }, { id: "sources" as Tab, label: "Kaynak Merkezi", icon: "⌁", count: sources.length }, { id: "ads" as Tab, label: "Reklam Merkezi", icon: "▰" }] : []),
     ...(currentUser.role === "admin" ? [{ id: "adsense" as Tab, label: "Google AdSense", icon: "G" }] : []),
     ...(currentUser.role === "admin" ? [{ id: "users" as Tab, label: "Kullanıcılar", icon: "♙", count: users.length }] : []),
-    { id: "settings", label: "Site Ayarları", icon: "⚙" },
   ];
   const technicalTabs: { id: Tab; label: string; icon: string }[] = canManageOperations ? [
     ...(currentUser.role === "admin" ? [{ id: "system" as Tab, label: "Sistem Durumu", icon: "◉" }] : []),
     { id: "redirects", label: "Adres Yönetimi", icon: "⇄" },
   ] : [];
-  const title = tab === "adsense" ? "Google AdSense" : tab === "system" ? "Sistem Durumu" : tab === "settings" ? "Site Ayarları" : tab === "redirects" ? "Adres ve Yönlendirme Yönetimi" : tab === "ads" ? "Reklam Merkezi" : tab === "homepage" ? "Ana Sayfa Düzeni" : tab === "dashboard" ? `Günaydın, ${currentUser.fullName.split(" ")[0]}` : tab === "studio" ? "Profesyonel Yayın Stüdyosu" : tab === "articles" ? "Haber Arşivi" : tab === "editor" ? (form.id ? "Haberi Düzenle" : "Yeni Haber Oluştur") : tab === "categories" ? "Kategori Yönetimi" : tab === "media" ? "Medya Kütüphanesi" : tab === "users" ? "Kullanıcı ve Rol Yönetimi" : "Kaynak Merkezi";
+  const title = tab === "adsense" ? "Google AdSense" : tab === "system" ? "Sistem Durumu" : tab === "settings" ? settingsGroup.label : tab === "redirects" ? "Adres ve Yönlendirme Yönetimi" : tab === "ads" ? "Reklam Merkezi" : tab === "homepage" ? "Ana Sayfa Düzeni" : tab === "dashboard" ? `Günaydın, ${currentUser.fullName.split(" ")[0]}` : tab === "studio" ? "Profesyonel Yayın Stüdyosu" : tab === "articles" ? "Haber Arşivi" : tab === "editor" ? (form.id ? "Haberi Düzenle" : "Yeni Haber Oluştur") : tab === "categories" ? "Kategori Yönetimi" : tab === "media" ? "Medya Kütüphanesi" : tab === "users" ? "Kullanıcı ve Rol Yönetimi" : "Kaynak Merkezi";
 
   return <main className="newsroom-shell" data-admin-scale={adminScale.id}>
-    <aside className="newsroom-side"><a className="admin-logo" href="/"><img src="/koza-logo-temiz.svg" alt="Koza TV" /></a><span className="workspace-label">YAYIN OPERASYONU</span><nav aria-label="Yönetim bölümleri">{tabs.map((item) => <button className={tab === item.id ? "active" : ""} onClick={() => item.id === "editor" ? newArticle() : changeTab(item.id)} type="button" key={item.id}><i>{item.icon}</i>{item.label}{item.count !== undefined && <small>{item.count}</small>}</button>)}{technicalTabs.length > 0 && <div className="newsroom-nav-section" role="group" aria-labelledby="technical-tools-label"><div className="newsroom-nav-section-label" id="technical-tools-label"><span>Teknik ve SEO</span><small>Yönlendirme ve altyapı</small></div><div className="newsroom-nav-submenu">{technicalTabs.map((item) => <button className={tab === item.id ? "active" : ""} onClick={() => changeTab(item.id)} type="button" key={item.id}><i>{item.icon}</i>{item.label}</button>)}</div></div>}</nav><div className="newsroom-ai"><span>AI HABER MASASI</span><strong>Editör kontrolü açık</strong><p>AI taslakları onay olmadan yayınlanamaz.</p></div><a className="back-site" href="/">← Siteye dön</a></aside>
-    <section className="newsroom-main"><header className="newsroom-top"><div><span>KOZA TV / İÇERİK MERKEZİ</span><h1>{title}</h1><p>{tab === "adsense" ? "Sitenin reklam kodunu ve bağlı yayıncı hesabını yönetin." : tab === "system" ? "Disk, veritabanı, medya eşleşmesi ve yedek sağlığını tek ekrandan izleyin." : tab === "settings" ? "Canlı yayın kaynağı, sosyal hesaplar, künye ve yayın akışını buradan yönetin." : tab === "redirects" ? "Eski site adreslerini yeni adreslere eşleyerek arama motoru değerini koruyun." : tab === "ads" ? "Reklam konumlarını, kampanyaları, kreatifleri ve yayın tarihlerini yönetin." : tab === "homepage" ? "Manşet, manşet yanı ve manşet altı haberlerini sürükleyip sıralayın." : tab === "studio" ? "Görevlendirme, blok içerik, revizyon ve yayın onayını tek ekranda yönetin." : tab === "categories" ? "Menü yapısını, kategori sırasını ve SEO bilgilerini yönetin." : tab === "media" ? "Kalıcı fotoğraf ve videoları, açıklamaları ve kullanım alanlarını yönetin." : tab === "users" ? "Ekip hesaplarını ve yayın yetkilerini güvenle yönetin." : tab === "editor" ? "İçerik, fotoğraf, video, kaynak ve SEO alanlarını birlikte hazırlayın." : "Koza TV yayın operasyonu"}</p></div><div className="newsroom-account-tools"><div className="admin-accessibility" role="group" aria-label="Admin görünüm boyutu"><span>Görünüm</span><button type="button" aria-label="Admin görünümünü küçült" title="Yönetim panelini küçült" disabled={adminScaleIndex === 0} onClick={() => changeAdminScale(-1)}>A−</button><output aria-live="polite">{adminScale.percent}%</output><button type="button" aria-label="Admin görünümünü büyüt" title="Yönetim panelini büyüt" disabled={adminScaleIndex === adminScaleOptions.length - 1} onClick={() => changeAdminScale(1)}>A+</button></div><div className="newsroom-user"><b>{currentUser.fullName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</b><span>{currentUser.fullName}<small>{roleLabels[currentUser.role]}</small></span><button type="button" onClick={logout}>Çıkış</button></div></div></header>
+    <aside className="newsroom-side"><a className="admin-logo" href="/"><img src="/koza-logo-temiz.svg" alt="Koza TV" /></a><span className="workspace-label">YAYIN OPERASYONU</span><nav aria-label="Yönetim bölümleri">{tabs.map((item) => <button className={tab === item.id ? "active" : ""} onClick={() => item.id === "editor" ? newArticle() : changeTab(item.id)} type="button" key={item.id}><i>{item.icon}</i>{item.label}{item.count !== undefined && <small>{item.count}</small>}</button>)}
+      <button type="button" className={tab === "settings" ? "active" : ""} aria-expanded={settingsExpanded}
+        aria-controls="settings-branches" onClick={toggleSettings}>
+        <i aria-hidden="true">⚙</i>Site Ayarları<span className="settings-caret" aria-hidden="true">{settingsExpanded ? "−" : "+"}</span>
+      </button>
+      <div id="settings-branches" role="group" aria-label="Site Ayarları" hidden={!settingsExpanded}>
+        {settingGroups.map(group => (
+          <button key={group.id} type="button" aria-current={settingsGroup.id === group.id ? "page" : undefined}
+            onClick={() => openSettingsGroup(group)}>{group.label}</button>
+        ))}
+      </div>
+      {technicalTabs.length > 0 && <div className="newsroom-nav-section" role="group" aria-labelledby="technical-tools-label"><div className="newsroom-nav-section-label" id="technical-tools-label"><span>Teknik ve SEO</span><small>Yönlendirme ve altyapı</small></div><div className="newsroom-nav-submenu">{technicalTabs.map((item) => <button className={tab === item.id ? "active" : ""} onClick={() => changeTab(item.id)} type="button" key={item.id}><i>{item.icon}</i>{item.label}</button>)}</div></div>}</nav><div className="newsroom-ai"><span>AI HABER MASASI</span><strong>Editör kontrolü açık</strong><p>AI taslakları onay olmadan yayınlanamaz.</p></div><a className="back-site" href="/">← Siteye dön</a></aside>
+    <section className="newsroom-main"><header className="newsroom-top"><div><span>KOZA TV / İÇERİK MERKEZİ</span><h1>{title}</h1><p>{tab === "adsense" ? "Sitenin reklam kodunu ve bağlı yayıncı hesabını yönetin." : tab === "system" ? "Disk, veritabanı, medya eşleşmesi ve yedek sağlığını tek ekrandan izleyin." : tab === "settings" ? settingsGroup.description : tab === "redirects" ? "Eski site adreslerini yeni adreslere eşleyerek arama motoru değerini koruyun." : tab === "ads" ? "Reklam konumlarını, kampanyaları, kreatifleri ve yayın tarihlerini yönetin." : tab === "homepage" ? "Manşet, manşet yanı ve manşet altı haberlerini sürükleyip sıralayın." : tab === "studio" ? "Görevlendirme, blok içerik, revizyon ve yayın onayını tek ekranda yönetin." : tab === "categories" ? "Menü yapısını, kategori sırasını ve SEO bilgilerini yönetin." : tab === "media" ? "Kalıcı fotoğraf ve videoları, açıklamaları ve kullanım alanlarını yönetin." : tab === "users" ? "Ekip hesaplarını ve yayın yetkilerini güvenle yönetin." : tab === "editor" ? "İçerik, fotoğraf, video, kaynak ve SEO alanlarını birlikte hazırlayın." : "Koza TV yayın operasyonu"}</p></div><div className="newsroom-account-tools"><div className="admin-accessibility" role="group" aria-label="Admin görünüm boyutu"><span>Görünüm</span><button type="button" aria-label="Admin görünümünü küçült" title="Yönetim panelini küçült" disabled={adminScaleIndex === 0} onClick={() => changeAdminScale(-1)}>A−</button><output aria-live="polite">{adminScale.percent}%</output><button type="button" aria-label="Admin görünümünü büyüt" title="Yönetim panelini büyüt" disabled={adminScaleIndex === adminScaleOptions.length - 1} onClick={() => changeAdminScale(1)}>A+</button></div><div className="newsroom-user"><b>{currentUser.fullName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</b><span>{currentUser.fullName}<small>{roleLabels[currentUser.role]}</small></span><button type="button" onClick={logout}>Çıkış</button></div></div></header>
       {message && <div className={message.includes("alınamadı") || message.includes("edilemedi") || message.includes("yüklenemedi") ? "newsroom-message error" : "newsroom-message"}>{message}<button onClick={() => setMessage("")} aria-label="Mesajı kapat">×</button></div>}
 
       {tab === "studio" && <WorkflowStudio role={currentUser.role} userId={currentUser.id} sources={sources} onDirtyChange={setStudioDirty} />}
@@ -277,7 +324,16 @@ export function AdminPanel({ currentUser }: { currentUser: AdminUser }) {
 
       {tab === "system" && currentUser.role === "admin" && <SystemStatusPanel />}
 
-      {tab === "settings" && <SiteSettingsPanel canEdit={canManageOperations} />}
+      {tab === "settings" && <>
+        <label className="settings-mobile">Site Ayarları
+          <select value={settingsGroup.id} onChange={event => openSettingsGroup(settingGroups[event.target.selectedIndex])}>
+            {settingGroups.map(group => <option key={group.id} value={group.id}>{group.label}</option>)}
+          </select>
+        </label>
+        {settingsGroup.id === "kunye"
+          ? <ImprintEditor canEdit={canManageOperations} onDirtyChange={setSettingsDirty} />
+          : <SiteSettingsPanel key={settingsGroup.id} groupId={settingsGroup.id} canEdit={canManageOperations} onDirtyChange={setSettingsDirty} />}
+      </>}
 
       {tab === "redirects" && <RedirectManager canEdit={canManageOperations} />}
 

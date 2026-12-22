@@ -2,6 +2,8 @@
    sosyal hesaplar, künye/iletişim alanları) yönetim panelindeki Site Ayarları ekranından gelir;
    bu dosya yalnızca sabit metinleri ve bilgilerin sayfaya nasıl yerleştiğini tanımlar. */
 
+import { readImprint, type Imprint } from "../db/imprint-model";
+
 export type SocialLink = { label: string; short: string; href: string };
 type Settings = Record<string, string>;
 
@@ -32,7 +34,7 @@ export type CorporatePage = {
   kicker: string;
   description: string;
   sections: { heading: string; paragraphs: string[]; items?: string[] }[];
-  facts?: { label: string; value?: string; email?: string }[];
+  imprint?: Imprint;
   contact?: { label: string; value: string }[];
 };
 
@@ -50,6 +52,7 @@ export const corporateTitles: Record<string, string> = {
 const pending = "Bilgi yönetim panelinden tanımlanacak";
 
 export function corporatePages(settings: Settings): CorporatePage[] {
+  const imprint = readImprint(settings);
   const legalName = settings.legalName || "Koza TV";
   const privacyContact = settings.contactEmail || settings.kepAddress || "kurumsal iletişim kanalları";
   const contactRows = [
@@ -87,23 +90,10 @@ export function corporatePages(settings: Settings): CorporatePage[] {
     },
     {
       slug: "kunye",
-      title: corporateTitles.kunye,
+      title: imprint.title,
       kicker: "KURUMSAL",
-      description: "Koza TV'nin yayın sorumluları, yönetim yeri ve resmî iletişim bilgileri.",
-      facts: [
-        { label: "KOZATV.COM.TR Genel Yayın Yönetmeni", value: settings.newsDirector ?? "" },
-        { label: "Yayıncı", value: settings.legalName ?? "" },
-        { label: "Sorumlu Yazı İşleri Müdürü", value: settings.responsibleManager ?? "" },
-        ...(settings.legalAdvisor || settings.legalAdvisorEmail
-          ? [{ label: "Hukuk Danışmanı", value: settings.legalAdvisor, email: settings.legalAdvisorEmail }]
-          : []),
-        { label: "Yönetim yeri", value: settings.address ?? "" },
-        { label: "İletişim telefonu", value: settings.phone ?? "" },
-        { label: "Kurumsal e-posta", email: settings.contactEmail },
-        { label: "Koza TV kayıtlı KEP adresi", email: settings.kepAddress },
-        { label: "Ulusal Elektronik Tebligat Sistemi", value: settings.uetsAddress ?? "" },
-        { label: "Yer sağlayıcı ticaret unvanı ve adresi", value: settings.hostingProviderInfo ?? "" },
-      ],
+      description: imprint.description,
+      imprint,
       sections: [],
     },
     {

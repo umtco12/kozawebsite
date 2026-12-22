@@ -1,0 +1,16 @@
+.imprint-hero, .imprint-body { overflow-wrap: anywhere; }
+.imprint-hero p, .imprint-body .imprint-contact :is(p,dd) { white-space: pre-line; }
+.imprint-body .imprint-contact + .imprint-contact { margin: 0; padding: 0; border-top: 8px solid #eff1f3; }
+.imprint-body .imprint-contact p { padding: 18px 34px; margin: 0; background: #f7f8fa; }
+.imprint-body .imprint-contact dt { color: #505a65; }
+.imprint-body .imprint-contact a { color: #116e48; }
+.imprint-body .imprint-contact a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.imprint-contact dl > div:has(.imprint-cell) { grid-template-columns: minmax(0,1fr) minmax(0,1.35fr); }
+.imprint-contact .imprint-cell strong { display: block; font: 700 12px/1.5 var(--font-inter),sans-serif; color: #505a65; }
+@media(min-width: 1100px) {
+  .imprint-contact dl > div:has(.imprint-cell) { grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); grid-auto-columns: minmax(0,1fr); grid-auto-flow: column; gap: 18px; }
+}
+@media(max-width: 640px) {
+  .imprint-body .imprint-contact p { padding: 16px 20px; }
+  .imprint-contact dl > div:has(.imprint-cell) { grid-template-columns: 1fr; }
+}

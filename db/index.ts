@@ -785,14 +785,16 @@ export type ScheduleRow = { time: string; end: string; title: string; host: stri
 let gunIziPhotoMigrationChecked = false;
 let adSensePublisherMigrationChecked = false;
 
-export function getSiteSettings(): SiteSettings {
+export function getSiteSettings(includeImprint = false): SiteSettings {
   const db = getDb();
   if (!adSensePublisherMigrationChecked) {
     migrateAdSensePublisher(db);
     adSensePublisherMigrationChecked = true;
   }
-  const stored = db.prepare("SELECT key, value FROM site_settings").all() as { key: string; value: string }[];
+  const query = includeImprint ? "SELECT key, value FROM site_settings" : "SELECT key, value FROM site_settings WHERE key <> 'imprint'";
+  const stored = db.prepare(query).all() as { key: string; value: string }[];
   const values = defaultSettings() as SiteSettings;
+  if (includeImprint) values.imprint = "";
   for (const row of stored) if (row.key in values) values[row.key] = row.value;
   return values;
 }

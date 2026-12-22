@@ -3155,6 +3155,107 @@ test("hukuk danışmanı adı ve e-postası yalnızca künyede aynı satırda g�
   assert.doesNotMatch(await html("/kurumsal/kunye"), /<dt>Hukuk Danışmanı<\/dt>/);
 });
 
+test("Künye iki başlıkla mevcut kayıtlardan açılır ve Site Ayarları alt menüsünde ayrı yer alır", async () => {
+  const admin = await html("/admin");
+  const menu = admin.match(/id="settings-branches"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? "";
+  for (const label of ["Künye", "Yayın ve canlı akış", "Yayın akışı", "Sosyal medya hesapları", "İletişim", "Google ve ölçüm"]) {
+    assert.ok(menu.includes(label), label);
+  }
+  const settings = (await (await request("/api/settings")).json()).settings;
+  const response = await anonymousRequest("/api/kunye");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("cache-control"), /no-store/);
+  const data = await response.json();
+  assert.deepEqual(Object.keys(data).sort(), ["imprint", "version"]);
+  assert.equal((await anonymousRequest(`/api/kunye?version=${data.version}`)).status, 204);
+  const [tv, web] = data.imprint.sections;
+  assert.equal(tv.title, "Koza TV Künye Bilgileri");
+  assert.equal(web.title, "KOZATV COM.TR KÜNYE Bilgileri");
+  assert.equal(tv.rows.find(row => row.label === "Yayıncı").value, settings.legalName);
+  assert.equal(web.rows[0].value, settings.newsDirector);
+  const page = await html("/kurumsal/kunye");
+  assert.ok(page.indexOf(tv.title) < page.indexOf(web.title));
+  assert.equal(page.match(/class="static-contact imprint-contact"/g)?.length, 2);
+});
+
+test("Dinamik künye alanları, sütunları ve sırası birlikte yayımlanır, diğer ayarlar ve eski oturumlar yayını ezemez", async (t) => {
+  const db = new Database(process.env.KOZA_DB_PATH);
+  t.after(() => {
+    db.prepare("DELETE FROM site_settings WHERE key='imprint'").run();
+    db.close();
+  });
+  const read = async () => (await anonymousRequest("/api/kunye")).json();
+  const { version, imprint } = await read();
+  const settings = (await (await request("/api/settings")).json()).settings;
+  const patch = (content, token = version, cookie = adminCookie, origin = baseUrl) => anonymousRequest("/api/kunye", {
+    method: "PATCH", headers: { cookie, origin, "content-type": "application/json" },
+    body: JSON.stringify({ imprint: content, version: token }),
+  });
+  assert.equal((await patch(imprint, version, "")).status, 401);
+  assert.equal((await patch(imprint, version, adminCookie, "https://example.org")).status, 403);
+  for (const role of ["editor", "reporter", "viewer"]) {
+    const { cookie } = await createRoleSession(role, "Kunye" + role);
+    assert.equal((await patch(imprint, version, cookie)).status, 403);
+  }
+  const extra = { title: "  Dijital ekip  ", description: "İlk satır\nİkinci satır", columns: ["Görev yeri"], rows: [
+    { label: "Gece masası", value: "Örnek <script>kod()</script>", phone: false, email: "Masa@example.org", cells: ["İzmir"] },
+    { label: "Nöbetçi hat", value: "+90 (212) 555 01 23", phone: true, email: "", cells: ["Ankara"] },
+  ] };
+  const custom = { ...imprint, title: "Yeni künye", description: "Güncel bilgiler", sections: [extra, ...imprint.sections.toReversed()] };
+  custom.sections[1].title = "Web sitesi";
+  custom.sections[2].title = "Televizyon";
+  const saved = await patch(custom);
+  assert.equal(saved.status, 200);
+  const published = await read();
+  assert.deepEqual(await saved.json(), published);
+  assert.notEqual(published.version, version);
+  const refreshed = await anonymousRequest(`/api/kunye?version=${version}`);
+  assert.equal(refreshed.status, 200);
+  assert.deepEqual(await refreshed.json(), published);
+  assert.equal(published.imprint.sections[0].title, "Dijital ekip");
+  assert.equal((await patch(imprint)).status, 409);
+  const page = await html("/kurumsal/kunye");
+  assert.match(page, /<h1>Yeni künye<\/h1>/);
+  assert.match(page, /<meta name="description" content="Güncel bilgiler"/);
+  assert.match(page, /<h2>Dijital ekip<\/h2>[\s\S]*?Görev yeri[\s\S]*?İzmir[\s\S]*?<h2>Web sitesi<\/h2>[\s\S]*?<h2>Televizyon<\/h2>/);
+  assert.match(page, /Örnek &lt;script&gt;/);
+  assert.doesNotMatch(page, /<script>kod\(\)<\/script>/);
+  assert.match(page, /href="mailto:masa@example.org"/);
+  assert.match(page, /href="tel:\+902125550123"/);
+  assert.doesNotMatch(await html("/kurumsal/iletisim"), /Gece masası|masa@example.org/);
+  assert.deepEqual((await (await request("/api/settings")).json()).settings, settings);
+  const general = await request("/api/settings", { method: "PATCH", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ siteMotto: settings.siteMotto, imprint: "{}" }) });
+  assert.equal(general.status, 200);
+  assert.deepEqual(await read(), published);
+  const { cookie } = await createRoleSession("publisher", "KunyePublisher");
+  const reduced = { ...custom, sections: [custom.sections[1]] };
+  assert.equal((await patch(reduced, published.version, cookie)).status, 200);
+  assert.doesNotMatch(await html("/kurumsal/kunye"), /Gece masası|Dijital ekip/);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE entity_type='site_settings' AND detail LIKE '%\"imprint\"%'").get().count, 2);
+});
+
+test("Künye eksik başlığı, hatalı bağlantıyı, bozuk sütunları ve sınır aşımlarını kayıt değiştirmeden reddeder", async () => {
+  const read = async () => (await anonymousRequest("/api/kunye")).json();
+  const current = await read();
+  const section = current.imprint.sections[0];
+  const row = section.rows[0];
+  for (const invalid of [
+    { title: " " }, { sections: [] }, { sections: Array(13).fill(section) },
+    ...[{ title: "" }, { rows: [] }, { rows: Array(51).fill(row) }, { columns: ["Ad"] },
+      { columns: ["", ""] }, { rows: [null] },
+      ...[{ label: "  " }, { value: "x".repeat(2001) }, { value: 3 }, { email: "hatalı" },
+        { email: "a@b.org?bcc=x" }, { phone: true, value: "abc" }].map(patch => ({ rows: [{ ...row, ...patch }] })),
+    ].map(patch => ({ sections: [{ ...section, ...patch }] })),
+  ]) {
+    const result = await request("/api/kunye", { method: "PATCH", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...current, imprint: { ...current.imprint, ...invalid } }) });
+    assert.equal(result.status, 400);
+    assert.ok((await result.json()).error);
+  }
+  assert.deepEqual(await read(), current);
+});
+
 test("eski adresler panelden eşlenir ve ziyaretçiyi kalıcı olarak yeni adrese gönderir", async () => {
   const created = await request("/api/redirects", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ fromPath: "/eski/ekonomi-sayfasi", toPath: "/kategori/ekonomi", note: "Eski site taşıması" }) });
   assert.equal(created.status, 201);

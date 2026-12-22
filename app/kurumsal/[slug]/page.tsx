@@ -1,3 +1,4 @@
+import { LiveImprint } from "../live-imprint";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { redirectIfMapped } from "../../legacy-redirect";
@@ -10,7 +11,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const page = getCorporatePage(getSiteSettings(), slug);
+  const page = getCorporatePage(getSiteSettings(slug === "kunye"), slug);
   if (!page) return { title: "Sayfa bulunamadı", robots: { index: false } };
   return {
     title: page.title,
@@ -23,64 +24,52 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CorporatePageView({ params }: Props) {
   const { slug } = await params;
   const categories = navCategories();
-  const page = getCorporatePage(getSiteSettings(), slug);
+  const page = getCorporatePage(getSiteSettings(slug === "kunye"), slug);
 
   if (!page) { redirectIfMapped(`/kurumsal/${slug}`); notFound(); }
 
+  const aside = (
+    <aside className="static-aside">
+      <strong>Kurumsal sayfalar</strong>
+      {corporateSlugs.map((item) => (
+        <a href={`/kurumsal/${item}`} key={item} className={item === page.slug ? "active" : ""}>{corporateTitles[item]}</a>
+      ))}
+    </aside>
+  );
   return (
     <main className="category-page static-page">
       <SiteHeader categories={categories} />
-      <section className="category-hero">
-        <div className="wrap">
-          <span>{page.kicker}</span>
-          <h1>{page.title}</h1>
-          <p>{page.description}</p>
+      {page.imprint ? <LiveImprint initial={page.imprint}>{aside}</LiveImprint> : <>
+        <section className="category-hero">
+          <div className="wrap">
+            <span>{page.kicker}</span>
+            <h1>{page.title}</h1>
+            <p>{page.description}</p>
+          </div>
+        </section>
+        <div className="wrap static-layout">
+          <article className="static-body">
+            {page.sections.map((section) => (
+              <section key={section.heading}>
+                <h2>{section.heading}</h2>
+                {section.paragraphs.map((paragraph) => <p key={paragraph.slice(0, 24)}>{paragraph}</p>)}
+                {section.items && (
+                  <ul className="static-list">
+                    {section.items.map((item) => <li key={item.slice(0, 32)}>{item}</li>)}
+                  </ul>
+                )}
+              </section>
+            ))}
+            {page.contact && (
+              <section className="static-contact">
+                <h2>İletişim kanalları</h2>
+                <dl>{page.contact.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value.includes("@") ? <a href={`mailto:${row.value}`}>{row.value}</a> : row.value}</dd></div>)}</dl>
+              </section>
+            )}
+          </article>
+          {aside}
         </div>
-      </section>
-      <div className="wrap static-layout">
-        <article className={page.slug === "kunye" ? "static-body imprint-body" : "static-body"}>
-          {page.facts && (
-            <section className={page.slug === "kunye" ? "static-contact imprint-contact" : "static-contact"}>
-              <h2>{page.slug === "kunye" ? "Koza TV Künye Bilgileri" : "Yayın kuruluşu bilgileri"}</h2>
-              <dl>
-                {page.facts.map(({ label, value, email }) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>
-                      {label === "İletişim telefonu" && value ? <a href={`tel:${value.replace(/\D/g, "")}`}>{value}</a> : value}
-                      {value && email && <br />}
-                      {email && <a href={`mailto:${email}`}>{email}</a>}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
-          {page.sections.map((section) => (
-            <section key={section.heading}>
-              <h2>{section.heading}</h2>
-              {section.paragraphs.map((paragraph) => <p key={paragraph.slice(0, 24)}>{paragraph}</p>)}
-              {section.items && (
-                <ul className="static-list">
-                  {section.items.map((item) => <li key={item.slice(0, 32)}>{item}</li>)}
-                </ul>
-              )}
-            </section>
-          ))}
-          {page.contact && (
-            <section className="static-contact">
-              <h2>İletişim kanalları</h2>
-              <dl>{page.contact.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value.includes("@") ? <a href={`mailto:${row.value}`}>{row.value}</a> : row.value}</dd></div>)}</dl>
-            </section>
-          )}
-        </article>
-        <aside className="static-aside">
-          <strong>Kurumsal sayfalar</strong>
-          {corporateSlugs.map((item) => (
-            <a href={`/kurumsal/${item}`} key={item} className={item === page.slug ? "active" : ""}>{corporateTitles[item]}</a>
-          ))}
-        </aside>
-      </div>
+      </>}
       <SiteFooter categories={categories} />
     </main>
   );

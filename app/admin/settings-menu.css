@@ -1,0 +1,22 @@
+.newsroom-shell .newsroom-main { min-width: 0; }
+.newsroom-side nav .settings-caret { margin-left: auto; font-size: 18px; }
+#settings-branches:not([hidden]) { display: grid; margin: 2px 0 6px 21px; border-left: 1px solid #455565; padding-left: 9px; gap: 3px; }
+#settings-branches button { height: auto; min-height: 40px; padding: 7px 10px; font-size: 12px; line-height: 1.35; color: #c4d0dc; }
+#settings-branches button[aria-current] { color: white; background: #263443; box-shadow: inset 3px 0 var(--red); }
+.newsroom-side nav button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+.settings-mobile { display: none; }
+.settings-form fieldset { margin: 0; padding: 0; border: none; min-width: 0; }
+.settings-form .editor-section label > small { display: block; float: none; color: #556472; margin-top: 6px; line-height: 1.5; }
+.settings-form .editor-section-head p { color: #546271; font-size: 13px; line-height: 1.55; }
+.settings-form .editor-section .form-grid .settings-toggle { display: flex; align-items: center; }
+.settings-form .editor-section .settings-toggle input { width: auto; margin: 0; }
+@media(min-width:761px) {
+  .newsroom-shell .newsroom-side { height: calc(100vh / var(--admin-ui-scale)); overflow-y: auto; scrollbar-width: thin; }
+  .newsroom-side nav { flex: none; }
+}
+@media(max-width:760px) {
+  #settings-branches:not([hidden]) { display: flex; flex: none; margin: 0; }
+  #settings-branches button { white-space: nowrap; }
+  .settings-mobile { display: grid; gap: 6px; margin-bottom: 16px; font-size: 13px; font-weight: 700; }
+  .settings-mobile select { width: 100%; border: 1px solid #cfd7de; border-radius: 6px; background: white; color: #17222d; font-size: 16px; padding: 12px; }
+}

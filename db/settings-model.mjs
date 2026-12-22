@@ -2,12 +2,7 @@
    yönetim paneli formu da ziyaretçi sitesi de aynı tanımı kullanır. */
 
 import { adSenseInputError, googleDefaults, googlePatterns, parseAdSensePublisher } from './google-model.mjs';
-export const settingGroups = [
-  { id: "yayin", label: "Yayın ve canlı akış", description: "Canlı yayın kaynağı, yedek kaynak ve yayın bilgileri." },
-  { id: "sosyal", label: "Sosyal medya hesapları", description: "Boş bırakılan hesap sitede bağlantı olarak gösterilmez." },
-  { id: "kunye", label: "Künye ve iletişim", description: "Künye, iletişim ve KVKK sayfalarında yayımlanan resmî bilgiler." },
-  { id: "google", label: "Google ve ölçüm", description: "Search Console doğrulaması, GTM üzerinden Analytics ve AdSense yayıncı bağlantısı." },
-];
+export { settingGroups } from "./settings-groups.mjs";
 
 export const officialSocialAccounts = {
   socialFacebook: "https://www.facebook.com/kozatv/",
@@ -44,18 +39,18 @@ export const settingFields = [
   { key: "socialInstagram", group: "sosyal", type: "url", label: "Instagram", placeholder: officialSocialAccounts.socialInstagram, default: officialSocialAccounts.socialInstagram },
 
   { key: "newsDirector", group: "kunye", type: "text", label: "KOZATV.COM.TR Genel Yayın Yönetmeni", maxLength: 120, default: officialImprintSettings.newsDirector },
-  { key: "legalName", group: "kunye", type: "text", label: "Yayıncı", maxLength: 200, default: officialImprintSettings.legalName },
+  { key: "legalName", group: "iletisim", type: "text", label: "Yayıncı", maxLength: 200, default: officialImprintSettings.legalName },
   { key: "responsibleManager", group: "kunye", type: "text", label: "Sorumlu Yazı İşleri Müdürü", maxLength: 120, default: officialImprintSettings.responsibleManager },
   { key: "legalAdvisor", group: "kunye", type: "text", label: "Hukuk Danışmanı", maxLength: 120, default: "" },
   { key: "legalAdvisorEmail", group: "kunye", type: "email", label: "Hukuk danışmanının e-posta adresi", maxLength: 160, default: "" },
-  { key: "address", group: "kunye", type: "textarea", label: "Yönetim yeri", maxLength: 300, default: officialImprintSettings.address },
-  { key: "phone", group: "kunye", type: "text", label: "İletişim telefonu", maxLength: 40, default: officialImprintSettings.phone },
-  { key: "contactEmail", group: "kunye", type: "email", label: "Kurumsal e-posta", placeholder: "info@koza.tv.tr", default: officialImprintSettings.contactEmail },
-  { key: "kepAddress", group: "kunye", type: "email", label: "Koza TV kayıtlı KEP adresi", placeholder: "kurum@hs02.kep.tr", default: officialImprintSettings.kepAddress },
+  { key: "address", group: "iletisim", type: "textarea", label: "Yönetim yeri", maxLength: 300, default: officialImprintSettings.address },
+  { key: "phone", group: "iletisim", type: "text", label: "İletişim telefonu", maxLength: 40, default: officialImprintSettings.phone },
+  { key: "contactEmail", group: "iletisim", type: "email", label: "Kurumsal e-posta", placeholder: "info@koza.tv.tr", default: officialImprintSettings.contactEmail },
+  { key: "kepAddress", group: "iletisim", type: "email", label: "Koza TV kayıtlı KEP adresi", placeholder: "kurum@hs02.kep.tr", default: officialImprintSettings.kepAddress },
   { key: "uetsAddress", group: "kunye", type: "text", label: "Ulusal Elektronik Tebligat Sistemi", hint: "Şimdilik boş bırakılabilir; bilgi girildiğinde Künye sayfasında yayımlanır.", maxLength: 160, default: officialImprintSettings.uetsAddress },
   { key: "hostingProviderInfo", group: "kunye", type: "textarea", label: "Yer sağlayıcı ticaret unvanı ve adresi", hint: "Şimdilik boş bırakılabilir; bilgi girildiğinde Künye sayfasında yayımlanır.", maxLength: 500, default: officialImprintSettings.hostingProviderInfo },
-  { key: "newsEmail", group: "kunye", type: "email", label: "Haber merkezi e-postası", placeholder: "haber@kozatv.com.tr", default: "" },
-  { key: "adsEmail", group: "kunye", type: "email", label: "Reklam e-postası", placeholder: "reklam@kozatv.com.tr", default: "" },
+  { key: "newsEmail", group: "iletisim", type: "email", label: "Haber merkezi e-postası", placeholder: "haber@kozatv.com.tr", default: "" },
+  { key: "adsEmail", group: "iletisim", type: "email", label: "Reklam e-postası", placeholder: "reklam@kozatv.com.tr", default: "" },
   { key: 'googleTagManagerId', group: 'google', type: 'text', label: 'Google Tag Manager kimliği', hint: 'Çerezsiz ölçüm modunda yüklenir; izin sinyallerini Google yönetir. Boş bırakılırsa kapanır.', maxLength: 24, default: googleDefaults.googleTagManagerId },
   { key: 'googleAnalyticsId', group: 'google', type: 'text', label: 'Google Analytics ölçüm kimliği', hint: 'GTM içindeki Google etiketiyle aynı olmalıdır. Etiket GTM üzerinden yayımlanır.', maxLength: 22, default: googleDefaults.googleAnalyticsId },
   { key: 'googleSearchConsoleToken', group: 'google', type: 'text', label: 'Search Console HTML doğrulama kodu', hint: 'Yalnız meta etiketinin content değeri. Doğrulama sonrasında da korunmalıdır.', maxLength: 200, default: googleDefaults.googleSearchConsoleToken },
