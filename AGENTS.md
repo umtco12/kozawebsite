@@ -1757,3 +1757,11 @@ Her yeni işte aşağıdaki biçimi kullan:
 - Değişen ana dosyalar — Önceki fotoğraf kaynağı dosyalarına ek olarak `app/kurumsal/[slug]/page.tsx`, `app/site-config.ts`, `app/admin/adsense-panel.tsx`, `app/admin/adsense-panel.css`, `app/admin/site-settings.tsx`, `app/api/settings/route.ts`, `app/ads.txt/route.ts`, `app/google-consent.mjs`, `app/google-head.tsx`, `db/google-model.mjs`, `db/settings-model.mjs`, `tests/adsense-settings.test.mjs` ve `AGENTS.md`.
 - Doğrulama — Güncel ana dalın ayrı kopyasında `npm ci`, `npm test` içindeki `npm run build` ve `npx --no-install tsc --noEmit` başarılı. İki özellikli ara sürümde 232 test, üç özellikli son sürümde 235 test geçti. 0 başarısız, 0 atlandı. `npm run lint` 0 hata ve mevcut 19 görsel uyarısı, `npm audit --omit=dev` 0 açık bildirdi. Geçici PostgreSQL 16’da çift çalıştırma tek denetim kaydı üretti, çakışmada iki alan birlikte geri alındı. Chromium’da 1440, 900 ve 390 px genişlikte fotoğraf kaynağı 8 px, künye ve panel taşmasız. Künye bağlantısı, formda klavye, hata, kaydetme ve yeniden açma doğrulandı. AdSense yönetimi 320 px dahil dört genişlikte kontrol edildi. Kod değişimi, ağ hatası, kapatma, kaldırma, iki sekmede çakışma ve genel ayarların bağımsızlığı geçti.
 - Kalan karar veya risk — Canlı yayın iş akışı sonrasında üç özellik ayrı ayrı kontrol edilecek. Google’ın reklam gösterme kararı bu güncellemeden bağımsızdır.
+
+### 2026-12-22 — Künye yayını için üretim bağımlılık denetimi
+
+- İstek — Künye ve Site Ayarları sürümünü mevcut yayın denetimlerinden geçirerek dağıtmak.
+- Yapılanlar — Üretim bağımlılığı denetiminde bulunan `semver` uyarısı için yalnız `node-abi` ve `sharp` altındaki 7.8.5 kopyaları 7.8.6 sürümüne yükseltildi.
+- Değişen ana dosyalar — `package-lock.json`, `tests/dependency-security.test.mjs`, `AGENTS.md`.
+- Doğrulama — `node --test tests/dependency-security.test.mjs` ilk çalışmada eski sürümü yakaladı, düzeltme sonrası 2 test geçti. `npm ci` ve `npm audit --omit=dev` başarılı, 0 üretim bulgusu. Künye ile birlikte `npm test` 241 başarılı, 0 başarısız, 0 atlanan. Bağımsız `npm run build` ve `npx --no-install tsc --noEmit` başarılı. `npm run lint` 0 hata ve 19 mevcut görsel uyarısı verdi.
+- Kalan karar veya risk — Geliştirme bağımlılıklarının dahil olduğu kurulum raporundaki bulgular bu üretim düzeltmesinin kapsamı dışında.
